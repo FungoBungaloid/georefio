@@ -275,7 +275,7 @@ class MagicGeoreferencerDialog(QDialog):
 
         msg = QMessageBox(self)
         msg.setWindowTitle("First Run - Model Weights Required")
-        msg.setIcon(QMessageBox.Information)
+        msg.setIcon(QMessageBox.Icon.Information)
 
         text = (
             "Magic Georeferencer uses an AI model to automatically match images.\n\n"
@@ -293,12 +293,12 @@ class MagicGeoreferencerDialog(QDialog):
         text += "\nWould you like to download the model weights now?"
 
         msg.setText(text)
-        msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-        msg.setDefaultButton(QMessageBox.Yes)
+        msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        msg.setDefaultButton(QMessageBox.StandardButton.Yes)
 
-        result = msg.exec_()
+        result = msg.exec()
 
-        if result == QMessageBox.Yes:
+        if result == QMessageBox.StandardButton.Yes:
             self._download_weights()
 
     def _download_weights(self):
@@ -640,7 +640,7 @@ class MagicGeoreferencerDialog(QDialog):
                 from .confidence_viewer import ConfidenceViewer
 
                 viewer = ConfidenceViewer(match_result, self)
-                result = viewer.exec_()
+                result = viewer.exec()
 
                 # If user cancelled, stop here
                 if result != viewer.Accepted:

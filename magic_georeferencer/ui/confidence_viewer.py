@@ -38,7 +38,7 @@ class ConfidenceViewer(QDialog):
 
         # Title
         title = QLabel("<h2>Match Results</h2>")
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
         # Info message
@@ -90,14 +90,14 @@ class ConfidenceViewer(QDialog):
         # Cancel button
         cancel_btn = QPushButton("Cancel")
         cancel_btn.clicked.connect(self.reject)
-        button_box.addButton(cancel_btn, QDialogButtonBox.RejectRole)
+        button_box.addButton(cancel_btn, QDialogButtonBox.ButtonRole.RejectRole)
 
         # Continue button (default, highlighted)
         continue_btn = QPushButton("Continue to Georeference")
         continue_btn.setDefault(True)
         continue_btn.setStyleSheet("font-weight: bold; padding: 8px;")
         continue_btn.clicked.connect(self.accept)
-        button_box.addButton(continue_btn, QDialogButtonBox.AcceptRole)
+        button_box.addButton(continue_btn, QDialogButtonBox.ButtonRole.AcceptRole)
 
         layout.addWidget(button_box)
 

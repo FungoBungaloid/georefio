@@ -1,6 +1,8 @@
 [general]
 name=Magic Georeferencer
 qgisMinimumVersion=3.22
+qgisMaximumVersion=4.99
+supportsQt6=True
 description=AI-powered automatic image georeferencing using MatchAnything deep learning model
 version=1.0.0
 author=Magic Georeferencer Team
@@ -16,7 +18,7 @@ about=Automatically georeference maps, aerial photos, and sketches using the Mat
     - Confidence-based match filtering
     .
     Requirements:
-    - QGIS 3.22 or higher (Windows, macOS, Linux)
+    - QGIS 3.22 or higher, including QGIS 4.x / Qt6 (Windows, macOS, Linux)
     - Python 3.9+ (bundled with QGIS)
     - 8 GB RAM minimum, 16 GB recommended
     - ~2 GB disk space for model cache
