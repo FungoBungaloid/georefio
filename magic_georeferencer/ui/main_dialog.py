@@ -649,7 +649,7 @@ class MagicGeoreferencerDialog(QDialog):
                 result = viewer.exec()
 
                 # If user cancelled, stop here
-                if result != viewer.Accepted:
+                if result != QDialog.DialogCode.Accepted:
                     return
 
             # Step 7: Georeference
@@ -713,7 +713,7 @@ class MagicGeoreferencerDialog(QDialog):
                 # Ask user if they want to save GCPs
                 msg_box = QMessageBox(self)
                 msg_box.setWindowTitle("Success!")
-                msg_box.setIcon(QMessageBox.Information)
+                msg_box.setIcon(QMessageBox.Icon.Information)
                 msg_box.setText(
                     f"Image georeferenced successfully!\n\n"
                     f"Output: {output_path}\n"
@@ -725,8 +725,8 @@ class MagicGeoreferencerDialog(QDialog):
                 )
 
                 # Add custom buttons
-                save_gcps_btn = msg_box.addButton("Save GCPs...", QMessageBox.ActionRole)
-                ok_btn = msg_box.addButton(QMessageBox.Ok)
+                save_gcps_btn = msg_box.addButton("Save GCPs...", QMessageBox.ButtonRole.ActionRole)
+                ok_btn = msg_box.addButton(QMessageBox.StandardButton.Ok)
                 msg_box.setDefaultButton(ok_btn)
 
                 msg_box.exec()
@@ -778,9 +778,13 @@ class MagicGeoreferencerDialog(QDialog):
                 f"Check the QGIS Python console for details."
             )
 
-            # Print detailed error to console
+            # Log detailed error to QGIS Log Messages panel (stderr is not
+            # reliably shown in the Python console) and to stderr
             import traceback
             traceback.print_exc()
+            from qgis.core import QgsMessageLog, Qgis
+            tb = traceback.format_exc()
+            QgsMessageLog.logMessage(tb, "Magic Georeferencer", Qgis.MessageLevel.Critical)
 
     def _show_help(self):
         """Show help dialog"""

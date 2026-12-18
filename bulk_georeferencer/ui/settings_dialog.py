@@ -139,14 +139,14 @@ class BulkSettingsDialog(QDialog):
         layout.addWidget(QLabel(""))
         layout.addWidget(QLabel("OpenAI API Key:"))
         self.openai_key_edit = QLineEdit()
-        self.openai_key_edit.setEchoMode(QLineEdit.Password)
+        self.openai_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
         self.openai_key_edit.setPlaceholderText("sk-...")
         layout.addWidget(self.openai_key_edit)
 
         # Anthropic API Key
         layout.addWidget(QLabel("Anthropic API Key:"))
         self.anthropic_key_edit = QLineEdit()
-        self.anthropic_key_edit.setEchoMode(QLineEdit.Password)
+        self.anthropic_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
         self.anthropic_key_edit.setPlaceholderText("sk-ant-...")
         layout.addWidget(self.anthropic_key_edit)
 
@@ -369,11 +369,11 @@ class BulkSettingsDialog(QDialog):
             "Reset Settings",
             "Are you sure you want to reset all settings to defaults?\n\n"
             "This will clear saved API keys.",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
         )
 
-        if result == QMessageBox.Yes:
+        if result == QMessageBox.StandardButton.Yes:
             # Clear all settings
             self.settings.remove(SETTINGS_PREFIX)
 

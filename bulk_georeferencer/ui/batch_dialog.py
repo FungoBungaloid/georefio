@@ -394,7 +394,7 @@ class BulkBatchDialog(QDialog):
         layout.addWidget(self._create_advanced_group())
 
         # Processing section
-        splitter = QSplitter(Qt.Vertical)
+        splitter = QSplitter(Qt.Orientation.Vertical)
         splitter.addWidget(self._create_processing_group())
         layout.addWidget(splitter)
 
@@ -597,12 +597,12 @@ class BulkBatchDialog(QDialog):
         key_layout.addWidget(QLabel("API Key:"))
 
         self.api_key_edit = QLineEdit()
-        self.api_key_edit.setEchoMode(QLineEdit.Password)
+        self.api_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
         self.api_key_edit.setPlaceholderText("Enter your API key...")
         key_layout.addWidget(self.api_key_edit)
 
         self.show_key_btn = QPushButton()
-        self.show_key_btn.setIcon(self.style().standardIcon(QStyle.SP_DialogYesButton))
+        self.show_key_btn.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DialogYesButton))
         self.show_key_btn.setToolTip("Show/Hide API key")
         self.show_key_btn.setCheckable(True)
         self.show_key_btn.clicked.connect(self._toggle_key_visibility)
@@ -761,8 +761,8 @@ class BulkBatchDialog(QDialog):
 
         # Separator
         line = QFrame()
-        line.setFrameShape(QFrame.HLine)
-        line.setFrameShadow(QFrame.Sunken)
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setFrameShadow(QFrame.Shadow.Sunken)
         layout.addWidget(line)
 
         # GCP export option
@@ -909,9 +909,9 @@ class BulkBatchDialog(QDialog):
     def _toggle_key_visibility(self):
         """Toggle API key visibility."""
         if self.show_key_btn.isChecked():
-            self.api_key_edit.setEchoMode(QLineEdit.Normal)
+            self.api_key_edit.setEchoMode(QLineEdit.EchoMode.Normal)
         else:
-            self.api_key_edit.setEchoMode(QLineEdit.Password)
+            self.api_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
 
     def _browse_folder(self):
         """Browse for input folder."""
@@ -1393,10 +1393,10 @@ class BulkBatchDialog(QDialog):
             result = QMessageBox.question(
                 self, "Confirm Close",
                 "Processing is still running. Are you sure you want to close?",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No
             )
-            if result != QMessageBox.Yes:
+            if result != QMessageBox.StandardButton.Yes:
                 return
 
             if self.processing_thread:
@@ -1436,10 +1436,10 @@ class BulkBatchDialog(QDialog):
             result = QMessageBox.question(
                 self, "Confirm Close",
                 "Processing is still running. Close anyway?",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No
             )
-            if result != QMessageBox.Yes:
+            if result != QMessageBox.StandardButton.Yes:
                 event.ignore()
                 return
 

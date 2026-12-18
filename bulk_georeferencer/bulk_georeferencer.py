@@ -208,10 +208,10 @@ class BulkGeoreferencer:
                         self.iface.mainWindow(),
                         "Model Weights Required",
                         msg_text,
-                        QMessageBox.Yes | QMessageBox.No,
-                        QMessageBox.Yes
+                        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                        QMessageBox.StandardButton.Yes
                     )
-                    if result != QMessageBox.Yes:
+                    if result != QMessageBox.StandardButton.Yes:
                         return
 
                     # Download weights with progress dialog
