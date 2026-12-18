@@ -69,12 +69,14 @@ class DependencyInstaller:
             ])
 
             # OSGeo4W paths
-            for osgeo_root in ['C:\\OSGeo4W64', 'C:\\OSGeo4W', 'C:\\Program Files\\QGIS 3.34', 'C:\\Program Files\\QGIS 3.28']:
+            for osgeo_root in ['C:\\OSGeo4W64', 'C:\\OSGeo4W', 'C:\\Program Files\\QGIS 4.0', 'C:\\Program Files\\QGIS 3.34', 'C:\\Program Files\\QGIS 3.28']:
                 possible_paths.extend([
                     Path(osgeo_root) / 'bin' / 'python.exe',
                     Path(osgeo_root) / 'bin' / 'python3.exe',
                     Path(osgeo_root) / 'apps' / 'Python39' / 'python.exe',
                     Path(osgeo_root) / 'apps' / 'Python310' / 'python.exe',
+                    Path(osgeo_root) / 'apps' / 'Python312' / 'python.exe',
+                    Path(osgeo_root) / 'apps' / 'Python313' / 'python.exe',
                 ])
         else:
             # macOS/Linux - sys.executable should be fine
@@ -264,7 +266,7 @@ def check_and_prompt_install(parent_widget=None):
 
         # Show missing packages dialog
         msg = QMessageBox(parent_widget)
-        msg.setIcon(QMessageBox.Warning)
+        msg.setIcon(QMessageBox.Icon.Warning)
         msg.setWindowTitle("Magic Georeferencer - Missing Dependencies")
         msg.setText("Magic Georeferencer requires additional Python packages.")
         msg.setInformativeText(
@@ -276,11 +278,11 @@ def check_and_prompt_install(parent_widget=None):
         msg.setDetailedText(installer.get_installation_instructions())
 
         # Make buttons more explicit
-        manual_btn = msg.addButton("Show Manual Instructions (Recommended)", QMessageBox.AcceptRole)
-        install_btn = msg.addButton("Try Automatic Install (Experimental)", QMessageBox.ActionRole)
-        cancel_btn = msg.addButton("Cancel", QMessageBox.RejectRole)
+        manual_btn = msg.addButton("Show Manual Instructions (Recommended)", QMessageBox.ButtonRole.AcceptRole)
+        install_btn = msg.addButton("Try Automatic Install (Experimental)", QMessageBox.ButtonRole.ActionRole)
+        cancel_btn = msg.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
 
-        msg.exec_()
+        msg.exec()
         clicked = msg.clickedButton()
 
         if clicked == install_btn:
@@ -293,7 +295,7 @@ def check_and_prompt_install(parent_widget=None):
                 parent_widget
             )
             progress.setWindowTitle("Magic Georeferencer - Installing")
-            progress.setWindowModality(Qt.WindowModal)
+            progress.setWindowModality(Qt.WindowModality.WindowModal)
             progress.setMinimumWidth(400)
             progress.show()
 
@@ -307,7 +309,7 @@ def check_and_prompt_install(parent_widget=None):
             # Show result
             result_msg = QMessageBox(parent_widget)
             if success:
-                result_msg.setIcon(QMessageBox.Information)
+                result_msg.setIcon(QMessageBox.Icon.Information)
                 result_msg.setWindowTitle("Installation Complete")
                 result_msg.setText("Dependencies installed successfully!")
                 result_msg.setInformativeText(
@@ -315,7 +317,7 @@ def check_and_prompt_install(parent_widget=None):
                     "After restarting, click the plugin icon again."
                 )
             else:
-                result_msg.setIcon(QMessageBox.Critical)
+                result_msg.setIcon(QMessageBox.Icon.Critical)
                 result_msg.setWindowTitle("Installation Failed")
                 result_msg.setText("Automatic installation failed.")
                 result_msg.setInformativeText(
@@ -324,17 +326,17 @@ def check_and_prompt_install(parent_widget=None):
                 )
                 result_msg.setDetailedText(message + "\n\n" + installer.get_installation_instructions())
 
-            result_msg.exec_()
+            result_msg.exec()
             return False  # Require restart
 
         elif clicked == manual_btn:
             # Show manual instructions
             info_msg = QMessageBox(parent_widget)
-            info_msg.setIcon(QMessageBox.Information)
+            info_msg.setIcon(QMessageBox.Icon.Information)
             info_msg.setWindowTitle("Manual Installation Instructions")
             info_msg.setText("Follow these steps to install dependencies:")
             info_msg.setDetailedText(installer.get_installation_instructions())
-            info_msg.exec_()
+            info_msg.exec()
             return False
         else:
             # User cancelled

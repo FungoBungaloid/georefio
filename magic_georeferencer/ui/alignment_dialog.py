@@ -7,12 +7,12 @@ Guides the user to align their QGIS map view with the source image by:
 """
 
 from pathlib import Path
-from PyQt5.QtWidgets import (
+from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QRadioButton, QButtonGroup, QGroupBox, QMessageBox
 )
-from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtGui import QPixmap, QImage
+from qgis.PyQt.QtCore import Qt, pyqtSignal
+from qgis.PyQt.QtGui import QPixmap, QImage
 from PIL import Image
 import numpy as np
 
@@ -51,7 +51,7 @@ class AlignmentDialog(QDialog):
 
         # Title
         title = QLabel("<h2>Step 1: Align Your Map View</h2>")
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
         # Instructions
@@ -68,13 +68,13 @@ class AlignmentDialog(QDialog):
         preview_layout = QVBoxLayout()
 
         self.image_label = QLabel()
-        self.image_label.setAlignment(Qt.AlignCenter)
+        self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.image_label.setMinimumHeight(300)
         self.image_label.setStyleSheet("border: 1px solid #ccc; background: #f0f0f0;")
         preview_layout.addWidget(self.image_label)
 
         self.image_info_label = QLabel()
-        self.image_info_label.setAlignment(Qt.AlignCenter)
+        self.image_info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         preview_layout.addWidget(self.image_info_label)
 
         preview_group.setLayout(preview_layout)
@@ -166,7 +166,7 @@ class AlignmentDialog(QDialog):
         self._update_map_info()
 
         # Set up timer for auto-refresh (update every 1 second)
-        from PyQt5.QtCore import QTimer
+        from qgis.PyQt.QtCore import QTimer
         self.refresh_timer = QTimer(self)
         self.refresh_timer.timeout.connect(self._update_map_info)
         self.refresh_timer.start(1000)  # 1000ms = 1 second
@@ -235,15 +235,15 @@ class AlignmentDialog(QDialog):
                 # Grayscale
                 height, width = img_array.shape
                 bytes_per_line = width
-                qimg = QImage(img_array.data, width, height, bytes_per_line, QImage.Format_Grayscale8)
+                qimg = QImage(img_array.data, width, height, bytes_per_line, QImage.Format.Format_Grayscale8)
             else:
                 # RGB/RGBA
                 height, width, channels = img_array.shape
                 bytes_per_line = channels * width
                 if channels == 3:
-                    qimg = QImage(img_array.data, width, height, bytes_per_line, QImage.Format_RGB888)
+                    qimg = QImage(img_array.data, width, height, bytes_per_line, QImage.Format.Format_RGB888)
                 else:
-                    qimg = QImage(img_array.data, width, height, bytes_per_line, QImage.Format_RGBA8888)
+                    qimg = QImage(img_array.data, width, height, bytes_per_line, QImage.Format.Format_RGBA8888)
 
             pixmap = QPixmap.fromImage(qimg)
             self.image_label.setPixmap(pixmap)
@@ -356,10 +356,10 @@ fetch basemap tiles at the appropriate zoom level(s) for matching.</li>
 
         msg = QMessageBox(self)
         msg.setWindowTitle("Alignment Help")
-        msg.setTextFormat(Qt.RichText)
+        msg.setTextFormat(Qt.TextFormat.RichText)
         msg.setText(help_text)
-        msg.setStandardButtons(QMessageBox.Ok)
-        msg.exec_()
+        msg.setStandardButtons(QMessageBox.StandardButton.Ok)
+        msg.exec()
 
     def _confirm_alignment(self):
         """Confirm alignment and emit signal"""
@@ -420,7 +420,7 @@ fetch basemap tiles at the appropriate zoom level(s) for matching.</li>
             Tuple of (center_lat, center_lon, extent_meters, extent_dimension)
             or None if dialog was cancelled
         """
-        if self.exec_() == QDialog.Accepted:
+        if self.exec() == QDialog.DialogCode.Accepted:
             try:
                 canvas = self.iface.mapCanvas()
                 extent = canvas.extent()

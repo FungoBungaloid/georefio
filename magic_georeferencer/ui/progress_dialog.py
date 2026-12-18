@@ -45,7 +45,7 @@ class ProgressDialog(QDialog):
 
         # Status label
         self.status_label = QLabel("Initializing...")
-        self.status_label.setAlignment(Qt.AlignCenter)
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.status_label)
 
         # Progress bar
@@ -57,7 +57,7 @@ class ProgressDialog(QDialog):
 
         # Detail label (size, speed, time remaining)
         self.detail_label = QLabel("")
-        self.detail_label.setAlignment(Qt.AlignCenter)
+        self.detail_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.detail_label)
 
         # Cancel button

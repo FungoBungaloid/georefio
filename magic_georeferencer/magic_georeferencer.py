@@ -6,7 +6,11 @@ import os
 from pathlib import Path
 from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication
 from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QAction, QMessageBox
+from qgis.PyQt.QtWidgets import QMessageBox
+try:  # Qt6 (QGIS 4.x): QAction lives in QtGui
+    from qgis.PyQt.QtGui import QAction
+except ImportError:  # Qt5 (QGIS 3.x)
+    from qgis.PyQt.QtWidgets import QAction
 from qgis.core import QgsApplication
 
 
@@ -178,7 +182,7 @@ class MagicGeoreferencer:
             # Show the dialog
             self.dialog.show()
             # Run the dialog event loop
-            self.dialog.exec_()
+            self.dialog.exec()
 
         except ImportError as e:
             # Show error if imports still fail after dependency check
@@ -231,10 +235,10 @@ class MagicGeoreferencer:
                         self.iface.mainWindow(),
                         "Model Weights Required",
                         msg_text,
-                        QMessageBox.Yes | QMessageBox.No,
-                        QMessageBox.Yes
+                        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                        QMessageBox.StandardButton.Yes
                     )
-                    if result != QMessageBox.Yes:
+                    if result != QMessageBox.StandardButton.Yes:
                         return
 
                     # Download weights with progress dialog
@@ -286,7 +290,7 @@ class MagicGeoreferencer:
             # Show the dialog
             self.batch_dialog.show()
             # Run the dialog event loop
-            self.batch_dialog.exec_()
+            self.batch_dialog.exec()
 
         except ImportError as e:
             # Show error if imports still fail after dependency check

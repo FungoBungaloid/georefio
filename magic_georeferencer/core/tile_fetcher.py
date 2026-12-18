@@ -136,7 +136,7 @@ class TileFetcher:
         render_settings.setExtent(extent)
 
         # Create QImage for rendering
-        image = QImage(QSize(target_width, target_height), QImage.Format_RGB32)
+        image = QImage(QSize(target_width, target_height), QImage.Format.Format_RGB32)
 
         # Render map
         painter = QPainter(image)
@@ -224,7 +224,7 @@ class TileFetcher:
         settings.setBackgroundColor(QColor(255, 255, 255))
 
         # Create QImage for rendering
-        image = QImage(QSize(target_width, target_height), QImage.Format_RGB32)
+        image = QImage(QSize(target_width, target_height), QImage.Format.Format_RGB32)
         image.fill(QColor(255, 255, 255))  # White background
 
         # Render map
@@ -707,7 +707,7 @@ class TileFetcher:
             Numpy array [H, W, 3] in RGB format
         """
         # Convert to RGB32 format
-        qimage = qimage.convertToFormat(QImage.Format_RGB32)
+        qimage = qimage.convertToFormat(QImage.Format.Format_RGB32)
 
         width = qimage.width()
         height = qimage.height()
