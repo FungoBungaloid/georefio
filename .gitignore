@@ -67,3 +67,4 @@ test_outputs/
 # PyQt generated files
 *.ui.py
 resources_rc.py
+magic_georeferencer/weights/
