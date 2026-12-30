@@ -17,6 +17,7 @@ class VisionDialog(QDialog):
     def __init__(self, images: Sequence[Path], parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.setWindowTitle("Ask a vision model")
+        self.setMinimumWidth(400)
         what = escape(images[0].name) if len(images) == 1 else f"{len(images)} images"
         text = QLabel(
             f"A vision model can estimate where an image is from place names and shapes. For this, a reduced copy "

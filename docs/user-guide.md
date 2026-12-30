@@ -36,8 +36,9 @@
 
 The *Options* are for special cases:
 
-- **Transformation.** *Automatic* takes the simplest one that fits well. *Thin plate spline* bends the image to follow
-  paper that has shrunk or been folded, *Projective* is for photos taken at an angle, and *Similarity* never distorts.
+- **Transformation.** *Automatic* takes the simplest one that fits well. Any other choice is only for the current image:
+  *Thin plate spline* bends it to follow paper that has shrunk or been folded, *Projective* is for photos taken at an
+  angle, and *Similarity* never distorts.
 - **Coordinate system** of the result. Usually that of the project.
 - **Resampling.** *Nearest neighbour* keeps the exact colours of scans with few colours.
 - **Compression.** *JPEG* makes files several times smaller, with hardly visible losses.
@@ -92,8 +93,8 @@ A list can be a table or anything else that QGIS can open as a vector layer:
 
   | Column | Titles |  |
   | -- | -- | -- |
-  | Longitude | `lon`, `lng`, `long`, `longitude`, `x`, `gps_lon`, `center_lon` | of the centre of the image |
-  | Latitude | `lat`, `latitude`, `y`, `gps_lat`, `center_lat` |  |
+  | Longitude | `lon`, `lng`, `long`, `longitude`, `x`, `gps_lon`, `center_lon` | centre of the image |
+  | Latitude | `lat`, `latitude`, `y`, `gps_lat`, `center_lat` | centre of the image |
   | Width | `width_m`, `extent_m`, `footprint_m`, `coverage_m`, `width`, `extent` | optional: metres on the ground along the longer side |
   | Rotation | `rotation`, `heading`, `yaw`, `bearing`, `azimuth` | optional: direction of the upper edge, in degrees clockwise from north |
 

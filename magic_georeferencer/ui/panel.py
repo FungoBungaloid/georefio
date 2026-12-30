@@ -187,6 +187,7 @@ class Panel(QgsDockWidget):
     def _load_image(self, text: str) -> None:
         image = Path(text)
         self._image = self._solution = None
+        self._options.forget_transformation()
         self._jobs.say("")
         self._refresh()
         if image.is_file():

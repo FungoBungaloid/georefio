@@ -99,14 +99,16 @@ class OptionsBox(QgsCollapsibleGroupBox):
 
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__("Options", parent)
-        kinds = {kind: transform.label for kind, transform in TRANSFORMS.items()}
-        self._transformation = RememberingCombo("transformation", {"auto": "Automatic", **kinds})
+        self._transformation = QComboBox()
+        self._transformation.addItem("Automatic", "auto")
+        for kind, transform in TRANSFORMS.items():
+            self._transformation.addItem(transform.label, kind)
         self._transformation.setToolTip("Automatic picks the simplest transformation that fits the matches well.")
         self._crs = QgsProjectionSelectionWidget()
         self._crs.setOptionVisible(QgsProjectionSelectionWidget.CrsOption.CrsNotSet, True)
         self._crs.setOptionVisible(QgsProjectionSelectionWidget.CrsOption.ProjectCrs, False)
         self._crs.setNotSetText("Project CRS")
-        self._crs.setCrs(QgsCoordinateReferenceSystem(QgsSettings().value(SETTINGS + "crs", "")))
+        self._crs.setCrs(QgsCoordinateReferenceSystem())
         self._resampling = RememberingCombo("resampling", RESAMPLING)
         self._compression = RememberingCombo("compression", COMPRESSION)
         self._gpu = QCheckBox("Use the graphics card (experimental)")
@@ -129,7 +131,7 @@ class OptionsBox(QgsCollapsibleGroupBox):
 
         for combo in self._transformation, self._resampling, self._compression:
             combo.activated.connect(lambda: self.changed.emit())
-        self._crs.crsChanged.connect(self._crs_changed)
+        self._crs.crsChanged.connect(lambda: self.changed.emit())
         self._gpu.toggled.connect(lambda checked: QgsSettings().setValue(SETTINGS + "use_gpu", checked))
 
     def options(self) -> Options:
@@ -141,12 +143,12 @@ class OptionsBox(QgsCollapsibleGroupBox):
             self._compression.currentData(),
         )
 
+    def forget_transformation(self) -> None:
+        """Go back to the automatic choice: what suits one image needn't suit the next one."""
+        self._transformation.setCurrentIndex(0)
+
     def use_gpu(self) -> bool:
         return self._gpu.isChecked()
-
-    def _crs_changed(self, crs: QgsCoordinateReferenceSystem) -> None:
-        QgsSettings().setValue(SETTINGS + "crs", crs.authid())
-        self.changed.emit()
 
 
 def setup_box(jobs: JobBox) -> QWidget:

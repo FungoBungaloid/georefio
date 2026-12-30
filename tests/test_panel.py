@@ -67,7 +67,17 @@ def test_other_options_change_the_result_without_matching_again(positioned, monk
     positioned._options.setCollapsed(False)
     choose(positioned, TRANSFORMS["affine"].label)
     wait(lambda: "Transformation: Affine" in text_of(positioned))
-    assert len(layers("old plan_georef")) == 1
+    positioned._options._crs.setCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
+    wait(lambda: [layer.crs().authid() for layer in layers("old plan_georef")] == ["EPSG:4326"])
+
+
+def test_only_preferences_are_kept_for_the_next_image(positioned, plan):
+    positioned._options.setCollapsed(False)
+    choose(positioned, TRANSFORMS["affine"].label)
+    choose(positioned, "Bilinear")
+    positioned.open(plan)
+    options = positioned._options.options()
+    assert (options.transformation, options.resampling) == ("auto", "bilinear")
 
 
 def test_names_are_not_taken_for_markup(positioned, map_layer, wait):
