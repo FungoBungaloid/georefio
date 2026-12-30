@@ -7,6 +7,7 @@ import platform
 import sys
 import sysconfig
 import zipfile
+from pathlib import Path
 
 import pytest
 from qgis.core import QgsFeedback
@@ -129,9 +130,9 @@ def internet(monkeypatch, tmp_path):
     monkeypatch.setattr(runtime, "WEIGHTS_URL", "weights")
     monkeypatch.setattr(runtime, "WEIGHTS_SIZE", len(files["weights"]))
     monkeypatch.setattr(runtime, "WEIGHTS_SHA256", hash_of(files["weights"]))
-    monkeypatch.setattr(
-        sys, "path", [folder for folder in sys.path if not runtime.Path(folder, "onnxruntime").exists()]
-    )
+    # There may be a real one.
+    monkeypatch.delitem(sys.modules, "onnxruntime", raising=False)
+    monkeypatch.setattr(sys, "path", [folder for folder in sys.path if not Path(folder, "onnxruntime").exists()])
     return files, requests
 
 
@@ -142,12 +143,16 @@ def hash_of(content: bytes) -> str:
 def test_install(internet):
     _, requests = internet
     assert not runtime.is_installed()
+    left_over = runtime.home() / "tiles" / "17_1_2.png"
+    left_over.parent.mkdir(parents=True)
+    left_over.touch()
     progress = []
     runtime.install(lambda fraction, message: progress.append((fraction, message)), QgsFeedback())
     assert runtime.is_installed()
     assert sys.path[-1].startswith(str(runtime.home()))  # last, so that it doesn't get in the way of anything
     assert [fraction for fraction, _ in progress] == sorted(fraction for fraction, _ in progress)
     assert progress[-1][0] == 1
+    assert not left_over.exists()
     assert not list(runtime.home().rglob("*.part"))
 
     requests.clear()

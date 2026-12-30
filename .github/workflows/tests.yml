@@ -5,6 +5,10 @@ on: [push, pull_request]
 permissions:
   contents: read
 
+concurrency: # a new push makes the tests of the previous one pointless
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   style:
     # Other pull requests come from branches of this repository, which are tested when they are pushed.
@@ -26,7 +30,8 @@ jobs:
           - { qgis: "3.22", python: "3.9", os: ubuntu-latest }
           - { qgis: "3.44", python: "3.12", os: ubuntu-latest }
           - { qgis: "4.4", python: "3.14", os: ubuntu-latest }
-          - { qgis: "3.44", python: "3.12", os: windows-latest }
+          # This build of QGIS only starts with the version of libabseil it was made with, but doesn't ask for it.
+          - { qgis: "3.44", python: "3.12", os: windows-latest, pin: libabseil=20260526 }
           - { qgis: "4.4", python: "3.13", os: windows-latest }
           - { qgis: "3.44", python: "3.12", os: macos-latest }
           - { qgis: "4.4", python: "3.13", os: macos-latest }
@@ -37,7 +42,7 @@ jobs:
       - uses: mamba-org/setup-micromamba@v3
         with:
           environment-name: qgis
-          create-args: qgis=${{ matrix.qgis }} python=${{ matrix.python }} pytest
+          create-args: qgis=${{ matrix.qgis }} python=${{ matrix.python }} pytest ${{ matrix.pin }}
           init-shell: none
       - uses: actions/cache@v5
         with:

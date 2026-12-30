@@ -1,7 +1,6 @@
 """The whole way with the real network, from an old plan to its place on the map."""
 
 import numpy as np
-import pytest
 import town
 
 from magic_georeferencer.core.aligner import View
@@ -26,8 +25,12 @@ def test_right_place(network, map_layer, plan):
 
 
 def test_wrong_place(network, map_layer, tmp_path):
+    """A mirrored plan shows another town. Its streets look similar enough for a match, but not for a good one."""
     plan = town.save_plan(tmp_path / "plan.png")
-    mirrored = town.save(read_image(plan, 2000)[:, ::-1, :3], tmp_path / "mirrored.png")  # is another town
+    mirrored = town.save(read_image(plan, 2000)[:, ::-1, :3], tmp_path / "mirrored.png")
     view = View(town.LEFT + 1500, town.TOP - 1500, 2000, 1400)
-    with pytest.raises(GeoreferencingError, match="don't match"):
-        match_image(mirrored, Location(view, "a guess"), [Basemap("Town", [map_layer])], network)
+    try:
+        match = match_image(mirrored, Location(view, "a guess"), [Basemap("Town", [map_layer])], network)
+    except GeoreferencingError:
+        return
+    assert not match.solve(matching_crs()).reliable

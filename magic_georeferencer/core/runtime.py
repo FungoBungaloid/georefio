@@ -78,6 +78,7 @@ def gpu_available() -> bool:
 
 def install(progress: Progress = lambda fraction, message: None, feedback: Optional[QgsFeedback] = None) -> None:
     """Download whatever is missing. Safe to repeat after a failure."""
+    shutil.rmtree(home() / "tiles", ignore_errors=True)  # the map tiles that version 1 kept
     wheel = None if _runtime_available() else choose_wheel(_fetch_index(feedback))
     sizes = [wheel.size if wheel else 0, 0 if _weights_available() else WEIGHTS_SIZE]
 

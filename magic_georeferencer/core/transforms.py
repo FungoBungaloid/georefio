@@ -123,10 +123,8 @@ class ThinPlateSpline(Transform):
         self._affine = np.linalg.lstsq(_with_ones(src), dst, rcond=None)[0]
         residual = dst - _with_ones(src) @ self._affine
         cell_size = np.ptp(src, axis=0).max() / self.GRID + 1e-12
-        cells = np.unique(np.floor((src - src.min(axis=0)) / cell_size).astype(int), axis=0, return_inverse=True)[
-            1
-        ].ravel()
-        groups = [np.flatnonzero(cells == c) for c in range(cells.max() + 1)]
+        cell = np.floor((src - src.min(axis=0)) / cell_size) @ [1, self.GRID]  # counted row by row
+        groups = [np.flatnonzero(cell == number) for number in np.unique(cell)]
         self._nodes = np.array([src[g].mean(axis=0) for g in groups])
         values = np.array([np.median(residual[g], axis=0) for g in groups])
         n = len(groups)

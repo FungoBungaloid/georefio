@@ -307,8 +307,13 @@ class Panel(QgsDockWidget):
         name, _ = QFileDialog.getSaveFileName(
             self, "Save control points", f"{self._image}.points", "Control points (*.points)"
         )
-        if name:
+        if not name:
+            return
+        try:
             self._solution.write_points(Path(name))
+        except OSError as error:
+            self._jobs.warn(str(error))
+        else:
             self._jobs.say("To correct the control points, open the image in Layer > Georeferencer.")
 
     def _position_again(self) -> None:
