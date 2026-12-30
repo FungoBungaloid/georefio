@@ -1,0 +1,70 @@
+name: Tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  style:
+    # Other pull requests come from branches of this repository, which are tested when they are pushed.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: pipx install ruff==0.16.9
+      - run: ruff check
+      - run: ruff format --check magic_georeferencer tests tools
+
+  tests:
+    name: QGIS ${{ matrix.qgis }}, ${{ matrix.os }}
+    needs: style
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { qgis: "3.22", python: "3.9", os: ubuntu-latest }
+          - { qgis: "3.44", python: "3.12", os: ubuntu-latest }
+          - { qgis: "4.4", python: "3.14", os: ubuntu-latest }
+          - { qgis: "3.44", python: "3.12", os: windows-latest }
+          - { qgis: "4.4", python: "3.13", os: windows-latest }
+          - { qgis: "3.44", python: "3.12", os: macos-latest }
+          - { qgis: "4.4", python: "3.13", os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-name: qgis
+          create-args: qgis=${{ matrix.qgis }} python=${{ matrix.python }} pytest
+          init-shell: none
+      - uses: actions/cache@v5
+        with:
+          path: tests/.model
+          key: model-${{ runner.os }}-${{ matrix.python }}-${{ hashFiles('magic_georeferencer/core/runtime.py') }}
+      - run: micromamba run -n qgis python -m pytest --model --durations=10
+
+  package:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          git archive --output=magic_georeferencer.zip --prefix=magic_georeferencer/ --add-file=LICENSE --prefix= \
+            HEAD magic_georeferencer
+      - uses: actions/upload-artifact@v7
+        with:
+          path: magic_georeferencer.zip
+          archive: false
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          grep -qx "version=$version" magic_georeferencer/metadata.txt
+          awk -v version="$version" '/^## / { wanted = ($2 == version); next } wanted' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" magic_georeferencer.zip --title "$version" --notes-file notes.md
