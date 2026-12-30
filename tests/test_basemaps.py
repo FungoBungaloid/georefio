@@ -1,7 +1,5 @@
 """Whether maps are drawn exactly where they belong."""
 
-import itertools
-
 import numpy as np
 import pytest
 from qgis.core import QgsProject, QgsRasterLayer
@@ -43,17 +41,21 @@ def layer(request, picture, tmp_path):
 
 
 def test_placement(layer, picture):
+    """QGIS alone displaces raster layers by 0.3 pixels on average, and by more than one pixel in places."""
     basemap, pyramid = Basemap("World", [layer]), Pyramid(to_gray(picture))
     random = np.random.default_rng(0)
-    for _ in range(10):
+    steps, displacements = np.linspace(-1, 1, 17), []
+    for _ in range(20):
         left, top, scale = *random.uniform(20, 60, 2), random.uniform(0.8, 1.3)
         window = Window(left * PIXEL - WORLD / 2, WORLD / 2 - top * PIXEL, scale * PIXEL, 128, 96)
         drawn = to_gray(basemap.render(window)).astype(float)
-        differences = {}
-        for right, down in itertools.product((0, -0.5, 0.5), repeat=2):
-            displaced = pyramid.sample(np.array([[scale, 0, left - right], [0, scale, top - down]]), 128, 96)
-            differences[right, down] = np.abs(displaced - drawn).mean()
-        assert min(differences, key=differences.get) == (0, 0)
+        for right, down in (1, 0), (0, 1):
+            differences = []
+            for step in steps:
+                matrix = np.array([[scale, 0, left - right * step], [0, scale, top - down * step]])
+                differences.append(np.abs(pyramid.sample(matrix, 128, 96) - drawn).mean())
+            displacements.append(steps[np.argmin(differences)])
+    assert np.abs(displacements).mean() < 0.15
 
 
 def test_empty_map(layer):

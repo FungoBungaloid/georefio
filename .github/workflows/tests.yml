@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: pipx install ruff==0.16.9
       - run: ruff check
-      - run: ruff format --check magic_georeferencer tests tools
+      - run: ruff format --check
 
   tests:
     name: QGIS ${{ matrix.qgis }}, ${{ matrix.os }}
