@@ -1,6 +1,5 @@
 """The window for georeferencing many images in one go."""
 
-from collections import Counter
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
@@ -339,12 +338,10 @@ class BatchDialog(QDialog):
         self._hidden = set()
         self._refresh()
         self._show_rows()
-        counts = Counter(self._outcomes[image].status for image in images if image in self._outcomes)
-        if counts:
-            self._jobs.say(
-                f"{', '.join(f'{count} {status}' for status, count in counts.items())}. "
-                f"Details are in {REPORT} next to the results."
-            )
+        found = [self._outcomes[image].status for image in images if image in self._outcomes]
+        if found:
+            counts = ", ".join(f"{found.count(status)} {status}" for status in ICONS if status in found)
+            self._jobs.say(f"{counts}. Details are in {REPORT} next to the results.")
 
     # --- choosing files ---
 
