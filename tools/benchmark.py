@@ -9,6 +9,7 @@ Words select some of the attempts, for example "rough" or "bern 1870". All of th
 What is downloaded is kept in `tools/.benchmark` for the next time.
 """
 
+import os
 import sys
 import tempfile
 import time
@@ -195,6 +196,7 @@ def attempt(network, name: str, source: TileSource, title: str) -> Result:
 
 
 def main(words: list[str]) -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # needs no screen
     application = QgsApplication([], False)
     application.initQgis()
     runtime.home = lambda: ROOT / "tests" / ".model"  # where the tests keep the model, too
