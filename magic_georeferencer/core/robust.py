@@ -1,0 +1,94 @@
+"""Separating good matches from bad ones and choosing a transformation (NumPy only)."""
+
+from typing import Optional, Tuple
+
+import numpy as np
+
+from .transforms import TRANSFORMS, Similarity, Transform
+
+BLOCKS = 10  # the image is divided into this many blocks along each side
+
+
+def block_weights(points: np.ndarray, size: np.ndarray) -> np.ndarray:
+    """Weights that sum to one per block of the image.
+
+    Matches cluster where there is a lot to see. Weighted like this, what counts is how
+    much of the image agrees rather than how many matches do.
+    """
+    column, row = np.clip(points / size * BLOCKS, 0, BLOCKS - 1).astype(int).T
+    block = row * BLOCKS + column
+    return 1.0 / np.bincount(block, minlength=BLOCKS * BLOCKS)[block]
+
+
+def find_similarity(src: np.ndarray, dst: np.ndarray, tolerance: float, weights: np.ndarray,
+                    scale_range: Tuple[float, float], trials: int = 1500) -> Tuple[Optional[Transform], float]:
+    """The similarity transformation most matches agree on (RANSAC), and the sum of their weights."""
+    if len(src) < 3:
+        return None, 0.0
+    # As complex numbers, two matches determine a similarity by a single division.
+    z, w = src[:, 0] - 1j * src[:, 1], dst[:, 0] + 1j * dst[:, 1]
+    z, w = z - z.mean(), w - w.mean()
+    i, j = np.random.default_rng(0).integers(len(z), size=(2, trials))
+    apart = np.abs(z[i] - z[j]) > 0.1 * np.abs(z).max()
+    i, j = i[apart], j[apart]
+    a = (w[i] - w[j]) / (z[i] - z[j])
+    plausible = (np.abs(a) > scale_range[0]) & (np.abs(a) < scale_range[1])
+    a, i = a[plausible], i[plausible]
+    if len(a) == 0:
+        return None, 0.0
+    b = w[i] - a * z[i]
+    agree = np.abs(a[:, None] * z + b[:, None] - w) < tolerance
+    mask = agree[np.argmax(agree @ weights)]
+    for _ in range(3):  # polish with all agreeing matches instead of just two
+        if mask.sum() < 3:
+            return None, 0.0
+        transform = Similarity(src[mask], dst[mask])
+        mask = transform.residuals(src, dst) < tolerance
+    return transform, float(weights[mask].sum())
+
+
+def fit_robust(kind: str, src: np.ndarray, dst: np.ndarray, tolerance: float,
+               start: Transform, rounds: int = 8) -> Tuple[Transform, np.ndarray]:
+    """Fit a transformation, dropping matches further off than `tolerance` or than is typical."""
+    fitter = TRANSFORMS[kind]
+    transform = start
+    mask = np.zeros(len(src), bool)
+    for _ in range(rounds):
+        residuals = transform.residuals(src, dst)
+        within = residuals < tolerance
+        if within.sum() < fitter.min_points:
+            break
+        typical = 1.4826 * np.median(residuals[within])
+        new_mask = within & (residuals < max(3.0 * typical, 0.05 * tolerance))
+        if new_mask.sum() < fitter.min_points or (new_mask == mask).all():
+            break
+        mask = new_mask
+        transform = fitter(src[mask], dst[mask])
+    return transform, mask
+
+
+def held_out_error(kind: str, src: np.ndarray, dst: np.ndarray, weights: np.ndarray, folds: int = 5) -> float:
+    """Root mean square distance from the transformation to matches that were left out of the fit."""
+    fitter = TRANSFORMS[kind]
+    fold = np.random.default_rng(0).permutation(len(src)) % folds
+    if (fold != 0).sum() < 1.5 * fitter.min_points:
+        return np.inf
+    squared = np.zeros(len(src))
+    for f in range(folds):
+        test = fold == f
+        squared[test] = fitter(src[~test], dst[~test]).residuals(src[test], dst[test]) ** 2
+    return float(np.sqrt(np.average(squared, weights=weights)))
+
+
+def best_kind(src: np.ndarray, dst: np.ndarray, size: np.ndarray, gain: float = 0.05) -> str:
+    """The simplest kind of transformation that no more flexible one beats by more than `gain`."""
+    weights = block_weights(src, size)
+    kinds = list(TRANSFORMS)
+    if weights.sum() < 0.4 * BLOCKS ** 2 or (np.ptp(src, axis=0) / size).min() < 0.7:
+        kinds = ["similarity", "affine"]  # anything else would run wild where there are no matches
+    best, best_error = kinds[0], np.inf
+    for kind in kinds:
+        error = held_out_error(kind, src, dst, weights)
+        if error < best_error * (1 - gain):
+            best, best_error = kind, error
+    return best

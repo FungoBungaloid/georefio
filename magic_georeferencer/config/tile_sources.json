@@ -1,27 +1,23 @@
 {
   "osm_standard": {
-    "name": "OpenStreetMap Standard",
+    "name": "OpenStreetMap",
+    "kind": "map",
     "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "type": "map",
-    "attribution": "© OpenStreetMap contributors",
     "max_zoom": 19,
-    "description": "Best for: Road maps, building footprints, labeled features"
+    "attribution": "© OpenStreetMap contributors"
   },
   "esri_world_imagery": {
-    "name": "ESRI World Imagery",
+    "name": "Esri World Imagery",
+    "kind": "imagery",
     "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    "type": "aerial",
-    "attribution": "Esri, Maxar, Earthstar Geographics",
     "max_zoom": 19,
-    "description": "Best for: Aerial photos, satellite imagery"
+    "attribution": "Esri, Maxar, Earthstar Geographics, and the GIS User Community"
   },
   "osm_humanitarian": {
     "name": "OpenStreetMap Humanitarian",
-    "url": "https://tile-{s}.openstreetmap.fr/hot/{z}/{x}/{y}.png",
-    "subdomains": ["a", "b", "c"],
-    "type": "map",
-    "attribution": "© OpenStreetMap contributors, Tiles courtesy of Humanitarian OSM Team",
+    "kind": "map",
+    "url": "https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
     "max_zoom": 18,
-    "description": "Best for: High contrast, simplified features"
+    "attribution": "© OpenStreetMap contributors, Humanitarian OSM Team, OpenStreetMap France"
   }
 }

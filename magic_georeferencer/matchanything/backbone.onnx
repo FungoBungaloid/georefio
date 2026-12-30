@@ -1,0 +1,2835 @@
+magic_georeferencer:Ýõ
+"
+imageCast_1_0"Cast*	
+to 
+!
+Cast_1_0
+const_0Div_2_0"Div
+,
+Div_2_0
+const_1Unsqueeze_3_0"	Unsqueeze
+Y
+@efficientloftr.backbone.stages.0.blocks.0.conv1.norm.running_var
+const_4Add_4_0"Add
+
+Add_4_0Sqrt_5_0"Sqrt
+U
+;efficientloftr.backbone.stages.0.blocks.0.conv1.norm.weight
+Sqrt_5_0Div_6_0"Div
+Z
+Aefficientloftr.backbone.stages.0.blocks.0.conv1.norm.running_mean
+Div_6_0Mul_7_0"Mul
+R
+9efficientloftr.backbone.stages.0.blocks.0.conv1.norm.bias
+Mul_7_0Sub_8_0"Sub
+Y
+@efficientloftr.backbone.stages.0.blocks.0.conv2.norm.running_var
+const_4Add_9_0"Add
+
+Add_9_0	Sqrt_10_0"Sqrt
+W
+;efficientloftr.backbone.stages.0.blocks.0.conv2.norm.weight
+	Sqrt_10_0Div_11_0"Div
+\
+Aefficientloftr.backbone.stages.0.blocks.0.conv2.norm.running_mean
+Div_11_0Mul_12_0"Mul
+T
+9efficientloftr.backbone.stages.0.blocks.0.conv2.norm.bias
+Mul_12_0Sub_13_0"Sub
+*
+Div_6_0
+const_12Reshape_14_0"Reshape
+Z
+;efficientloftr.backbone.stages.0.blocks.0.conv1.conv.weight
+Reshape_14_0Mul_15_0"Mul
++
+Div_11_0
+const_12Reshape_16_0"Reshape
+Z
+;efficientloftr.backbone.stages.0.blocks.0.conv2.conv.weight
+Reshape_16_0Mul_17_0"Mul
+"
+Sub_8_0
+Sub_13_0Add_18_0"Add
+#
+Mul_17_0
+const_14Pad_19_0"Pad
+#
+Mul_15_0
+Pad_19_0Add_20_0"Add
+p
+Unsqueeze_3_0
+Add_20_0
+Add_18_0	Conv_21_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+	Conv_21_0	Relu_22_0"Relu
+Z
+@efficientloftr.backbone.stages.1.blocks.0.conv1.norm.running_var
+const_4Add_23_0"Add
+
+Add_23_0	Sqrt_24_0"Sqrt
+W
+;efficientloftr.backbone.stages.1.blocks.0.conv1.norm.weight
+	Sqrt_24_0Div_25_0"Div
+\
+Aefficientloftr.backbone.stages.1.blocks.0.conv1.norm.running_mean
+Div_25_0Mul_26_0"Mul
+T
+9efficientloftr.backbone.stages.1.blocks.0.conv1.norm.bias
+Mul_26_0Sub_27_0"Sub
+Z
+@efficientloftr.backbone.stages.1.blocks.0.conv2.norm.running_var
+const_4Add_28_0"Add
+
+Add_28_0	Sqrt_29_0"Sqrt
+W
+;efficientloftr.backbone.stages.1.blocks.0.conv2.norm.weight
+	Sqrt_29_0Div_30_0"Div
+\
+Aefficientloftr.backbone.stages.1.blocks.0.conv2.norm.running_mean
+Div_30_0Mul_31_0"Mul
+T
+9efficientloftr.backbone.stages.1.blocks.0.conv2.norm.bias
+Mul_31_0Sub_32_0"Sub
++
+Div_25_0
+const_12Reshape_33_0"Reshape
+Z
+;efficientloftr.backbone.stages.1.blocks.0.conv1.conv.weight
+Reshape_33_0Mul_34_0"Mul
++
+Div_30_0
+const_12Reshape_35_0"Reshape
+Z
+;efficientloftr.backbone.stages.1.blocks.0.conv2.conv.weight
+Reshape_35_0Mul_36_0"Mul
+#
+Sub_27_0
+Sub_32_0Add_37_0"Add
+X
+>efficientloftr.backbone.stages.1.blocks.0.identity.running_var
+const_4Add_38_0"Add
+
+Add_38_0	Sqrt_39_0"Sqrt
+U
+9efficientloftr.backbone.stages.1.blocks.0.identity.weight
+	Sqrt_39_0Div_40_0"Div
+Z
+?efficientloftr.backbone.stages.1.blocks.0.identity.running_mean
+Div_40_0Mul_41_0"Mul
+R
+7efficientloftr.backbone.stages.1.blocks.0.identity.bias
+Mul_41_0Sub_42_0"Sub
+1
+const_29ConstantOfShape_43_0"ConstantOfShape
+;
+ConstantOfShape_43_0EyeLike_44_0"EyeLike*
+dtype 
+'
+EyeLike_44_0
+Div_40_0Mul_45_0"Mul
++
+Mul_45_0
+const_30Reshape_46_0"Reshape
+'
+Mul_36_0
+Reshape_46_0Add_47_0"Add
+#
+Add_37_0
+Sub_42_0Add_48_0"Add
+#
+Add_47_0
+const_14Pad_49_0"Pad
+#
+Mul_34_0
+Pad_49_0Add_50_0"Add
+l
+	Relu_22_0
+Add_50_0
+Add_48_0	Conv_51_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+	Conv_51_0	Relu_52_0"Relu
+Z
+@efficientloftr.backbone.stages.1.blocks.1.conv1.norm.running_var
+const_4Add_53_0"Add
+
+Add_53_0	Sqrt_54_0"Sqrt
+W
+;efficientloftr.backbone.stages.1.blocks.1.conv1.norm.weight
+	Sqrt_54_0Div_55_0"Div
+\
+Aefficientloftr.backbone.stages.1.blocks.1.conv1.norm.running_mean
+Div_55_0Mul_56_0"Mul
+T
+9efficientloftr.backbone.stages.1.blocks.1.conv1.norm.bias
+Mul_56_0Sub_57_0"Sub
+Z
+@efficientloftr.backbone.stages.1.blocks.1.conv2.norm.running_var
+const_4Add_58_0"Add
+
+Add_58_0	Sqrt_59_0"Sqrt
+W
+;efficientloftr.backbone.stages.1.blocks.1.conv2.norm.weight
+	Sqrt_59_0Div_60_0"Div
+\
+Aefficientloftr.backbone.stages.1.blocks.1.conv2.norm.running_mean
+Div_60_0Mul_61_0"Mul
+T
+9efficientloftr.backbone.stages.1.blocks.1.conv2.norm.bias
+Mul_61_0Sub_62_0"Sub
++
+Div_55_0
+const_12Reshape_63_0"Reshape
+Z
+;efficientloftr.backbone.stages.1.blocks.1.conv1.conv.weight
+Reshape_63_0Mul_64_0"Mul
++
+Div_60_0
+const_12Reshape_65_0"Reshape
+Z
+;efficientloftr.backbone.stages.1.blocks.1.conv2.conv.weight
+Reshape_65_0Mul_66_0"Mul
+#
+Sub_57_0
+Sub_62_0Add_67_0"Add
+X
+>efficientloftr.backbone.stages.1.blocks.1.identity.running_var
+const_4Add_68_0"Add
+
+Add_68_0	Sqrt_69_0"Sqrt
+U
+9efficientloftr.backbone.stages.1.blocks.1.identity.weight
+	Sqrt_69_0Div_70_0"Div
+Z
+?efficientloftr.backbone.stages.1.blocks.1.identity.running_mean
+Div_70_0Mul_71_0"Mul
+R
+7efficientloftr.backbone.stages.1.blocks.1.identity.bias
+Mul_71_0Sub_72_0"Sub
+1
+const_29ConstantOfShape_73_0"ConstantOfShape
+;
+ConstantOfShape_73_0EyeLike_74_0"EyeLike*
+dtype 
+'
+EyeLike_74_0
+Div_70_0Mul_75_0"Mul
++
+Mul_75_0
+const_30Reshape_76_0"Reshape
+'
+Mul_66_0
+Reshape_76_0Add_77_0"Add
+#
+Add_67_0
+Sub_72_0Add_78_0"Add
+#
+Add_77_0
+const_14Pad_79_0"Pad
+#
+Mul_64_0
+Pad_79_0Add_80_0"Add
+l
+	Relu_52_0
+Add_80_0
+Add_78_0	Conv_81_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+	Conv_81_0	Relu_82_0"Relu
+Z
+@efficientloftr.backbone.stages.2.blocks.0.conv1.norm.running_var
+const_4Add_83_0"Add
+
+Add_83_0	Sqrt_84_0"Sqrt
+W
+;efficientloftr.backbone.stages.2.blocks.0.conv1.norm.weight
+	Sqrt_84_0Div_85_0"Div
+\
+Aefficientloftr.backbone.stages.2.blocks.0.conv1.norm.running_mean
+Div_85_0Mul_86_0"Mul
+T
+9efficientloftr.backbone.stages.2.blocks.0.conv1.norm.bias
+Mul_86_0Sub_87_0"Sub
+Z
+@efficientloftr.backbone.stages.2.blocks.0.conv2.norm.running_var
+const_4Add_88_0"Add
+
+Add_88_0	Sqrt_89_0"Sqrt
+W
+;efficientloftr.backbone.stages.2.blocks.0.conv2.norm.weight
+	Sqrt_89_0Div_90_0"Div
+\
+Aefficientloftr.backbone.stages.2.blocks.0.conv2.norm.running_mean
+Div_90_0Mul_91_0"Mul
+T
+9efficientloftr.backbone.stages.2.blocks.0.conv2.norm.bias
+Mul_91_0Sub_92_0"Sub
++
+Div_85_0
+const_12Reshape_93_0"Reshape
+Z
+;efficientloftr.backbone.stages.2.blocks.0.conv1.conv.weight
+Reshape_93_0Mul_94_0"Mul
++
+Div_90_0
+const_12Reshape_95_0"Reshape
+Z
+;efficientloftr.backbone.stages.2.blocks.0.conv2.conv.weight
+Reshape_95_0Mul_96_0"Mul
+#
+Sub_87_0
+Sub_92_0Add_97_0"Add
+#
+Mul_96_0
+const_14Pad_98_0"Pad
+#
+Mul_94_0
+Pad_98_0Add_99_0"Add
+m
+	Relu_82_0
+Add_99_0
+Add_97_0
+Conv_100_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_100_0
+Relu_101_0"Relu
+[
+@efficientloftr.backbone.stages.2.blocks.1.conv1.norm.running_var
+const_4	Add_102_0"Add
+
+	Add_102_0
+Sqrt_103_0"Sqrt
+Y
+;efficientloftr.backbone.stages.2.blocks.1.conv1.norm.weight
+
+Sqrt_103_0	Div_104_0"Div
+^
+Aefficientloftr.backbone.stages.2.blocks.1.conv1.norm.running_mean
+	Div_104_0	Mul_105_0"Mul
+V
+9efficientloftr.backbone.stages.2.blocks.1.conv1.norm.bias
+	Mul_105_0	Sub_106_0"Sub
+[
+@efficientloftr.backbone.stages.2.blocks.1.conv2.norm.running_var
+const_4	Add_107_0"Add
+
+	Add_107_0
+Sqrt_108_0"Sqrt
+Y
+;efficientloftr.backbone.stages.2.blocks.1.conv2.norm.weight
+
+Sqrt_108_0	Div_109_0"Div
+^
+Aefficientloftr.backbone.stages.2.blocks.1.conv2.norm.running_mean
+	Div_109_0	Mul_110_0"Mul
+V
+9efficientloftr.backbone.stages.2.blocks.1.conv2.norm.bias
+	Mul_110_0	Sub_111_0"Sub
+-
+	Div_104_0
+const_12Reshape_112_0"Reshape
+\
+;efficientloftr.backbone.stages.2.blocks.1.conv1.conv.weight
+Reshape_112_0	Mul_113_0"Mul
+-
+	Div_109_0
+const_12Reshape_114_0"Reshape
+\
+;efficientloftr.backbone.stages.2.blocks.1.conv2.conv.weight
+Reshape_114_0	Mul_115_0"Mul
+&
+	Sub_106_0
+	Sub_111_0	Add_116_0"Add
+Y
+>efficientloftr.backbone.stages.2.blocks.1.identity.running_var
+const_4	Add_117_0"Add
+
+	Add_117_0
+Sqrt_118_0"Sqrt
+W
+9efficientloftr.backbone.stages.2.blocks.1.identity.weight
+
+Sqrt_118_0	Div_119_0"Div
+\
+?efficientloftr.backbone.stages.2.blocks.1.identity.running_mean
+	Div_119_0	Mul_120_0"Mul
+T
+7efficientloftr.backbone.stages.2.blocks.1.identity.bias
+	Mul_120_0	Sub_121_0"Sub
+2
+const_69ConstantOfShape_122_0"ConstantOfShape
+=
+ConstantOfShape_122_0EyeLike_123_0"EyeLike*
+dtype 
+*
+EyeLike_123_0
+	Div_119_0	Mul_124_0"Mul
+-
+	Mul_124_0
+const_70Reshape_125_0"Reshape
+*
+	Mul_115_0
+Reshape_125_0	Add_126_0"Add
+&
+	Add_116_0
+	Sub_121_0	Add_127_0"Add
+%
+	Add_126_0
+const_14	Pad_128_0"Pad
+&
+	Mul_113_0
+	Pad_128_0	Add_129_0"Add
+p
+
+Relu_101_0
+	Add_129_0
+	Add_127_0
+Conv_130_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_130_0
+Relu_131_0"Relu
+[
+@efficientloftr.backbone.stages.2.blocks.2.conv1.norm.running_var
+const_4	Add_132_0"Add
+
+	Add_132_0
+Sqrt_133_0"Sqrt
+Y
+;efficientloftr.backbone.stages.2.blocks.2.conv1.norm.weight
+
+Sqrt_133_0	Div_134_0"Div
+^
+Aefficientloftr.backbone.stages.2.blocks.2.conv1.norm.running_mean
+	Div_134_0	Mul_135_0"Mul
+V
+9efficientloftr.backbone.stages.2.blocks.2.conv1.norm.bias
+	Mul_135_0	Sub_136_0"Sub
+[
+@efficientloftr.backbone.stages.2.blocks.2.conv2.norm.running_var
+const_4	Add_137_0"Add
+
+	Add_137_0
+Sqrt_138_0"Sqrt
+Y
+;efficientloftr.backbone.stages.2.blocks.2.conv2.norm.weight
+
+Sqrt_138_0	Div_139_0"Div
+^
+Aefficientloftr.backbone.stages.2.blocks.2.conv2.norm.running_mean
+	Div_139_0	Mul_140_0"Mul
+V
+9efficientloftr.backbone.stages.2.blocks.2.conv2.norm.bias
+	Mul_140_0	Sub_141_0"Sub
+-
+	Div_134_0
+const_12Reshape_142_0"Reshape
+\
+;efficientloftr.backbone.stages.2.blocks.2.conv1.conv.weight
+Reshape_142_0	Mul_143_0"Mul
+-
+	Div_139_0
+const_12Reshape_144_0"Reshape
+\
+;efficientloftr.backbone.stages.2.blocks.2.conv2.conv.weight
+Reshape_144_0	Mul_145_0"Mul
+&
+	Sub_136_0
+	Sub_141_0	Add_146_0"Add
+Y
+>efficientloftr.backbone.stages.2.blocks.2.identity.running_var
+const_4	Add_147_0"Add
+
+	Add_147_0
+Sqrt_148_0"Sqrt
+W
+9efficientloftr.backbone.stages.2.blocks.2.identity.weight
+
+Sqrt_148_0	Div_149_0"Div
+\
+?efficientloftr.backbone.stages.2.blocks.2.identity.running_mean
+	Div_149_0	Mul_150_0"Mul
+T
+7efficientloftr.backbone.stages.2.blocks.2.identity.bias
+	Mul_150_0	Sub_151_0"Sub
+2
+const_69ConstantOfShape_152_0"ConstantOfShape
+=
+ConstantOfShape_152_0EyeLike_153_0"EyeLike*
+dtype 
+*
+EyeLike_153_0
+	Div_149_0	Mul_154_0"Mul
+-
+	Mul_154_0
+const_70Reshape_155_0"Reshape
+*
+	Mul_145_0
+Reshape_155_0	Add_156_0"Add
+&
+	Add_146_0
+	Sub_151_0	Add_157_0"Add
+%
+	Add_156_0
+const_14	Pad_158_0"Pad
+&
+	Mul_143_0
+	Pad_158_0	Add_159_0"Add
+p
+
+Relu_131_0
+	Add_159_0
+	Add_157_0
+Conv_160_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_160_0
+Relu_161_0"Relu
+[
+@efficientloftr.backbone.stages.2.blocks.3.conv1.norm.running_var
+const_4	Add_162_0"Add
+
+	Add_162_0
+Sqrt_163_0"Sqrt
+Y
+;efficientloftr.backbone.stages.2.blocks.3.conv1.norm.weight
+
+Sqrt_163_0	Div_164_0"Div
+^
+Aefficientloftr.backbone.stages.2.blocks.3.conv1.norm.running_mean
+	Div_164_0	Mul_165_0"Mul
+V
+9efficientloftr.backbone.stages.2.blocks.3.conv1.norm.bias
+	Mul_165_0	Sub_166_0"Sub
+[
+@efficientloftr.backbone.stages.2.blocks.3.conv2.norm.running_var
+const_4	Add_167_0"Add
+
+	Add_167_0
+Sqrt_168_0"Sqrt
+Y
+;efficientloftr.backbone.stages.2.blocks.3.conv2.norm.weight
+
+Sqrt_168_0	Div_169_0"Div
+^
+Aefficientloftr.backbone.stages.2.blocks.3.conv2.norm.running_mean
+	Div_169_0	Mul_170_0"Mul
+V
+9efficientloftr.backbone.stages.2.blocks.3.conv2.norm.bias
+	Mul_170_0	Sub_171_0"Sub
+-
+	Div_164_0
+const_12Reshape_172_0"Reshape
+\
+;efficientloftr.backbone.stages.2.blocks.3.conv1.conv.weight
+Reshape_172_0	Mul_173_0"Mul
+-
+	Div_169_0
+const_12Reshape_174_0"Reshape
+\
+;efficientloftr.backbone.stages.2.blocks.3.conv2.conv.weight
+Reshape_174_0	Mul_175_0"Mul
+&
+	Sub_166_0
+	Sub_171_0	Add_176_0"Add
+Y
+>efficientloftr.backbone.stages.2.blocks.3.identity.running_var
+const_4	Add_177_0"Add
+
+	Add_177_0
+Sqrt_178_0"Sqrt
+W
+9efficientloftr.backbone.stages.2.blocks.3.identity.weight
+
+Sqrt_178_0	Div_179_0"Div
+\
+?efficientloftr.backbone.stages.2.blocks.3.identity.running_mean
+	Div_179_0	Mul_180_0"Mul
+T
+7efficientloftr.backbone.stages.2.blocks.3.identity.bias
+	Mul_180_0	Sub_181_0"Sub
+2
+const_69ConstantOfShape_182_0"ConstantOfShape
+=
+ConstantOfShape_182_0EyeLike_183_0"EyeLike*
+dtype 
+*
+EyeLike_183_0
+	Div_179_0	Mul_184_0"Mul
+-
+	Mul_184_0
+const_70Reshape_185_0"Reshape
+*
+	Mul_175_0
+Reshape_185_0	Add_186_0"Add
+&
+	Add_176_0
+	Sub_181_0	Add_187_0"Add
+%
+	Add_186_0
+const_14	Pad_188_0"Pad
+&
+	Mul_173_0
+	Pad_188_0	Add_189_0"Add
+p
+
+Relu_161_0
+	Add_189_0
+	Add_187_0
+Conv_190_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_190_0
+Relu_191_0"Relu
+[
+@efficientloftr.backbone.stages.3.blocks.0.conv1.norm.running_var
+const_4	Add_192_0"Add
+
+	Add_192_0
+Sqrt_193_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.0.conv1.norm.weight
+
+Sqrt_193_0	Div_194_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.0.conv1.norm.running_mean
+	Div_194_0	Mul_195_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.0.conv1.norm.bias
+	Mul_195_0	Sub_196_0"Sub
+[
+@efficientloftr.backbone.stages.3.blocks.0.conv2.norm.running_var
+const_4	Add_197_0"Add
+
+	Add_197_0
+Sqrt_198_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.0.conv2.norm.weight
+
+Sqrt_198_0	Div_199_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.0.conv2.norm.running_mean
+	Div_199_0	Mul_200_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.0.conv2.norm.bias
+	Mul_200_0	Sub_201_0"Sub
+-
+	Div_194_0
+const_12Reshape_202_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.0.conv1.conv.weight
+Reshape_202_0	Mul_203_0"Mul
+-
+	Div_199_0
+const_12Reshape_204_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.0.conv2.conv.weight
+Reshape_204_0	Mul_205_0"Mul
+&
+	Sub_196_0
+	Sub_201_0	Add_206_0"Add
+%
+	Mul_205_0
+const_14	Pad_207_0"Pad
+&
+	Mul_203_0
+	Pad_207_0	Add_208_0"Add
+p
+
+Relu_191_0
+	Add_208_0
+	Add_206_0
+Conv_209_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_209_0
+Relu_210_0"Relu
+[
+@efficientloftr.backbone.stages.3.blocks.1.conv1.norm.running_var
+const_4	Add_211_0"Add
+
+	Add_211_0
+Sqrt_212_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.1.conv1.norm.weight
+
+Sqrt_212_0	Div_213_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.1.conv1.norm.running_mean
+	Div_213_0	Mul_214_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.1.conv1.norm.bias
+	Mul_214_0	Sub_215_0"Sub
+[
+@efficientloftr.backbone.stages.3.blocks.1.conv2.norm.running_var
+const_4	Add_216_0"Add
+
+	Add_216_0
+Sqrt_217_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.1.conv2.norm.weight
+
+Sqrt_217_0	Div_218_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.1.conv2.norm.running_mean
+	Div_218_0	Mul_219_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.1.conv2.norm.bias
+	Mul_219_0	Sub_220_0"Sub
+-
+	Div_213_0
+const_12Reshape_221_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.1.conv1.conv.weight
+Reshape_221_0	Mul_222_0"Mul
+-
+	Div_218_0
+const_12Reshape_223_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.1.conv2.conv.weight
+Reshape_223_0	Mul_224_0"Mul
+&
+	Sub_215_0
+	Sub_220_0	Add_225_0"Add
+Y
+>efficientloftr.backbone.stages.3.blocks.1.identity.running_var
+const_4	Add_226_0"Add
+
+	Add_226_0
+Sqrt_227_0"Sqrt
+W
+9efficientloftr.backbone.stages.3.blocks.1.identity.weight
+
+Sqrt_227_0	Div_228_0"Div
+\
+?efficientloftr.backbone.stages.3.blocks.1.identity.running_mean
+	Div_228_0	Mul_229_0"Mul
+T
+7efficientloftr.backbone.stages.3.blocks.1.identity.bias
+	Mul_229_0	Sub_230_0"Sub
+3
+	const_123ConstantOfShape_231_0"ConstantOfShape
+=
+ConstantOfShape_231_0EyeLike_232_0"EyeLike*
+dtype 
+*
+EyeLike_232_0
+	Div_228_0	Mul_233_0"Mul
+.
+	Mul_233_0
+	const_124Reshape_234_0"Reshape
+*
+	Mul_224_0
+Reshape_234_0	Add_235_0"Add
+&
+	Add_225_0
+	Sub_230_0	Add_236_0"Add
+%
+	Add_235_0
+const_14	Pad_237_0"Pad
+&
+	Mul_222_0
+	Pad_237_0	Add_238_0"Add
+p
+
+Relu_210_0
+	Add_238_0
+	Add_236_0
+Conv_239_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_239_0
+Relu_240_0"Relu
+[
+@efficientloftr.backbone.stages.3.blocks.2.conv1.norm.running_var
+const_4	Add_241_0"Add
+
+	Add_241_0
+Sqrt_242_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.2.conv1.norm.weight
+
+Sqrt_242_0	Div_243_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.2.conv1.norm.running_mean
+	Div_243_0	Mul_244_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.2.conv1.norm.bias
+	Mul_244_0	Sub_245_0"Sub
+[
+@efficientloftr.backbone.stages.3.blocks.2.conv2.norm.running_var
+const_4	Add_246_0"Add
+
+	Add_246_0
+Sqrt_247_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.2.conv2.norm.weight
+
+Sqrt_247_0	Div_248_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.2.conv2.norm.running_mean
+	Div_248_0	Mul_249_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.2.conv2.norm.bias
+	Mul_249_0	Sub_250_0"Sub
+-
+	Div_243_0
+const_12Reshape_251_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.2.conv1.conv.weight
+Reshape_251_0	Mul_252_0"Mul
+-
+	Div_248_0
+const_12Reshape_253_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.2.conv2.conv.weight
+Reshape_253_0	Mul_254_0"Mul
+&
+	Sub_245_0
+	Sub_250_0	Add_255_0"Add
+Y
+>efficientloftr.backbone.stages.3.blocks.2.identity.running_var
+const_4	Add_256_0"Add
+
+	Add_256_0
+Sqrt_257_0"Sqrt
+W
+9efficientloftr.backbone.stages.3.blocks.2.identity.weight
+
+Sqrt_257_0	Div_258_0"Div
+\
+?efficientloftr.backbone.stages.3.blocks.2.identity.running_mean
+	Div_258_0	Mul_259_0"Mul
+T
+7efficientloftr.backbone.stages.3.blocks.2.identity.bias
+	Mul_259_0	Sub_260_0"Sub
+3
+	const_123ConstantOfShape_261_0"ConstantOfShape
+=
+ConstantOfShape_261_0EyeLike_262_0"EyeLike*
+dtype 
+*
+EyeLike_262_0
+	Div_258_0	Mul_263_0"Mul
+.
+	Mul_263_0
+	const_124Reshape_264_0"Reshape
+*
+	Mul_254_0
+Reshape_264_0	Add_265_0"Add
+&
+	Add_255_0
+	Sub_260_0	Add_266_0"Add
+%
+	Add_265_0
+const_14	Pad_267_0"Pad
+&
+	Mul_252_0
+	Pad_267_0	Add_268_0"Add
+p
+
+Relu_240_0
+	Add_268_0
+	Add_266_0
+Conv_269_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_269_0
+Relu_270_0"Relu
+[
+@efficientloftr.backbone.stages.3.blocks.3.conv1.norm.running_var
+const_4	Add_271_0"Add
+
+	Add_271_0
+Sqrt_272_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.3.conv1.norm.weight
+
+Sqrt_272_0	Div_273_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.3.conv1.norm.running_mean
+	Div_273_0	Mul_274_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.3.conv1.norm.bias
+	Mul_274_0	Sub_275_0"Sub
+[
+@efficientloftr.backbone.stages.3.blocks.3.conv2.norm.running_var
+const_4	Add_276_0"Add
+
+	Add_276_0
+Sqrt_277_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.3.conv2.norm.weight
+
+Sqrt_277_0	Div_278_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.3.conv2.norm.running_mean
+	Div_278_0	Mul_279_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.3.conv2.norm.bias
+	Mul_279_0	Sub_280_0"Sub
+-
+	Div_273_0
+const_12Reshape_281_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.3.conv1.conv.weight
+Reshape_281_0	Mul_282_0"Mul
+-
+	Div_278_0
+const_12Reshape_283_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.3.conv2.conv.weight
+Reshape_283_0	Mul_284_0"Mul
+&
+	Sub_275_0
+	Sub_280_0	Add_285_0"Add
+Y
+>efficientloftr.backbone.stages.3.blocks.3.identity.running_var
+const_4	Add_286_0"Add
+
+	Add_286_0
+Sqrt_287_0"Sqrt
+W
+9efficientloftr.backbone.stages.3.blocks.3.identity.weight
+
+Sqrt_287_0	Div_288_0"Div
+\
+?efficientloftr.backbone.stages.3.blocks.3.identity.running_mean
+	Div_288_0	Mul_289_0"Mul
+T
+7efficientloftr.backbone.stages.3.blocks.3.identity.bias
+	Mul_289_0	Sub_290_0"Sub
+3
+	const_123ConstantOfShape_291_0"ConstantOfShape
+=
+ConstantOfShape_291_0EyeLike_292_0"EyeLike*
+dtype 
+*
+EyeLike_292_0
+	Div_288_0	Mul_293_0"Mul
+.
+	Mul_293_0
+	const_124Reshape_294_0"Reshape
+*
+	Mul_284_0
+Reshape_294_0	Add_295_0"Add
+&
+	Add_285_0
+	Sub_290_0	Add_296_0"Add
+%
+	Add_295_0
+const_14	Pad_297_0"Pad
+&
+	Mul_282_0
+	Pad_297_0	Add_298_0"Add
+p
+
+Relu_270_0
+	Add_298_0
+	Add_296_0
+Conv_299_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_299_0
+Relu_300_0"Relu
+[
+@efficientloftr.backbone.stages.3.blocks.4.conv1.norm.running_var
+const_4	Add_301_0"Add
+
+	Add_301_0
+Sqrt_302_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.4.conv1.norm.weight
+
+Sqrt_302_0	Div_303_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.4.conv1.norm.running_mean
+	Div_303_0	Mul_304_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.4.conv1.norm.bias
+	Mul_304_0	Sub_305_0"Sub
+[
+@efficientloftr.backbone.stages.3.blocks.4.conv2.norm.running_var
+const_4	Add_306_0"Add
+
+	Add_306_0
+Sqrt_307_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.4.conv2.norm.weight
+
+Sqrt_307_0	Div_308_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.4.conv2.norm.running_mean
+	Div_308_0	Mul_309_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.4.conv2.norm.bias
+	Mul_309_0	Sub_310_0"Sub
+-
+	Div_303_0
+const_12Reshape_311_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.4.conv1.conv.weight
+Reshape_311_0	Mul_312_0"Mul
+-
+	Div_308_0
+const_12Reshape_313_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.4.conv2.conv.weight
+Reshape_313_0	Mul_314_0"Mul
+&
+	Sub_305_0
+	Sub_310_0	Add_315_0"Add
+Y
+>efficientloftr.backbone.stages.3.blocks.4.identity.running_var
+const_4	Add_316_0"Add
+
+	Add_316_0
+Sqrt_317_0"Sqrt
+W
+9efficientloftr.backbone.stages.3.blocks.4.identity.weight
+
+Sqrt_317_0	Div_318_0"Div
+\
+?efficientloftr.backbone.stages.3.blocks.4.identity.running_mean
+	Div_318_0	Mul_319_0"Mul
+T
+7efficientloftr.backbone.stages.3.blocks.4.identity.bias
+	Mul_319_0	Sub_320_0"Sub
+3
+	const_123ConstantOfShape_321_0"ConstantOfShape
+=
+ConstantOfShape_321_0EyeLike_322_0"EyeLike*
+dtype 
+*
+EyeLike_322_0
+	Div_318_0	Mul_323_0"Mul
+.
+	Mul_323_0
+	const_124Reshape_324_0"Reshape
+*
+	Mul_314_0
+Reshape_324_0	Add_325_0"Add
+&
+	Add_315_0
+	Sub_320_0	Add_326_0"Add
+%
+	Add_325_0
+const_14	Pad_327_0"Pad
+&
+	Mul_312_0
+	Pad_327_0	Add_328_0"Add
+p
+
+Relu_300_0
+	Add_328_0
+	Add_326_0
+Conv_329_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_329_0
+Relu_330_0"Relu
+[
+@efficientloftr.backbone.stages.3.blocks.5.conv1.norm.running_var
+const_4	Add_331_0"Add
+
+	Add_331_0
+Sqrt_332_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.5.conv1.norm.weight
+
+Sqrt_332_0	Div_333_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.5.conv1.norm.running_mean
+	Div_333_0	Mul_334_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.5.conv1.norm.bias
+	Mul_334_0	Sub_335_0"Sub
+[
+@efficientloftr.backbone.stages.3.blocks.5.conv2.norm.running_var
+const_4	Add_336_0"Add
+
+	Add_336_0
+Sqrt_337_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.5.conv2.norm.weight
+
+Sqrt_337_0	Div_338_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.5.conv2.norm.running_mean
+	Div_338_0	Mul_339_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.5.conv2.norm.bias
+	Mul_339_0	Sub_340_0"Sub
+-
+	Div_333_0
+const_12Reshape_341_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.5.conv1.conv.weight
+Reshape_341_0	Mul_342_0"Mul
+-
+	Div_338_0
+const_12Reshape_343_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.5.conv2.conv.weight
+Reshape_343_0	Mul_344_0"Mul
+&
+	Sub_335_0
+	Sub_340_0	Add_345_0"Add
+Y
+>efficientloftr.backbone.stages.3.blocks.5.identity.running_var
+const_4	Add_346_0"Add
+
+	Add_346_0
+Sqrt_347_0"Sqrt
+W
+9efficientloftr.backbone.stages.3.blocks.5.identity.weight
+
+Sqrt_347_0	Div_348_0"Div
+\
+?efficientloftr.backbone.stages.3.blocks.5.identity.running_mean
+	Div_348_0	Mul_349_0"Mul
+T
+7efficientloftr.backbone.stages.3.blocks.5.identity.bias
+	Mul_349_0	Sub_350_0"Sub
+3
+	const_123ConstantOfShape_351_0"ConstantOfShape
+=
+ConstantOfShape_351_0EyeLike_352_0"EyeLike*
+dtype 
+*
+EyeLike_352_0
+	Div_348_0	Mul_353_0"Mul
+.
+	Mul_353_0
+	const_124Reshape_354_0"Reshape
+*
+	Mul_344_0
+Reshape_354_0	Add_355_0"Add
+&
+	Add_345_0
+	Sub_350_0	Add_356_0"Add
+%
+	Add_355_0
+const_14	Pad_357_0"Pad
+&
+	Mul_342_0
+	Pad_357_0	Add_358_0"Add
+p
+
+Relu_330_0
+	Add_358_0
+	Add_356_0
+Conv_359_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_359_0
+Relu_360_0"Relu
+[
+@efficientloftr.backbone.stages.3.blocks.6.conv1.norm.running_var
+const_4	Add_361_0"Add
+
+	Add_361_0
+Sqrt_362_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.6.conv1.norm.weight
+
+Sqrt_362_0	Div_363_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.6.conv1.norm.running_mean
+	Div_363_0	Mul_364_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.6.conv1.norm.bias
+	Mul_364_0	Sub_365_0"Sub
+[
+@efficientloftr.backbone.stages.3.blocks.6.conv2.norm.running_var
+const_4	Add_366_0"Add
+
+	Add_366_0
+Sqrt_367_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.6.conv2.norm.weight
+
+Sqrt_367_0	Div_368_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.6.conv2.norm.running_mean
+	Div_368_0	Mul_369_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.6.conv2.norm.bias
+	Mul_369_0	Sub_370_0"Sub
+-
+	Div_363_0
+const_12Reshape_371_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.6.conv1.conv.weight
+Reshape_371_0	Mul_372_0"Mul
+-
+	Div_368_0
+const_12Reshape_373_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.6.conv2.conv.weight
+Reshape_373_0	Mul_374_0"Mul
+&
+	Sub_365_0
+	Sub_370_0	Add_375_0"Add
+Y
+>efficientloftr.backbone.stages.3.blocks.6.identity.running_var
+const_4	Add_376_0"Add
+
+	Add_376_0
+Sqrt_377_0"Sqrt
+W
+9efficientloftr.backbone.stages.3.blocks.6.identity.weight
+
+Sqrt_377_0	Div_378_0"Div
+\
+?efficientloftr.backbone.stages.3.blocks.6.identity.running_mean
+	Div_378_0	Mul_379_0"Mul
+T
+7efficientloftr.backbone.stages.3.blocks.6.identity.bias
+	Mul_379_0	Sub_380_0"Sub
+3
+	const_123ConstantOfShape_381_0"ConstantOfShape
+=
+ConstantOfShape_381_0EyeLike_382_0"EyeLike*
+dtype 
+*
+EyeLike_382_0
+	Div_378_0	Mul_383_0"Mul
+.
+	Mul_383_0
+	const_124Reshape_384_0"Reshape
+*
+	Mul_374_0
+Reshape_384_0	Add_385_0"Add
+&
+	Add_375_0
+	Sub_380_0	Add_386_0"Add
+%
+	Add_385_0
+const_14	Pad_387_0"Pad
+&
+	Mul_372_0
+	Pad_387_0	Add_388_0"Add
+p
+
+Relu_360_0
+	Add_388_0
+	Add_386_0
+Conv_389_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_389_0
+Relu_390_0"Relu
+[
+@efficientloftr.backbone.stages.3.blocks.7.conv1.norm.running_var
+const_4	Add_391_0"Add
+
+	Add_391_0
+Sqrt_392_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.7.conv1.norm.weight
+
+Sqrt_392_0	Div_393_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.7.conv1.norm.running_mean
+	Div_393_0	Mul_394_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.7.conv1.norm.bias
+	Mul_394_0	Sub_395_0"Sub
+[
+@efficientloftr.backbone.stages.3.blocks.7.conv2.norm.running_var
+const_4	Add_396_0"Add
+
+	Add_396_0
+Sqrt_397_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.7.conv2.norm.weight
+
+Sqrt_397_0	Div_398_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.7.conv2.norm.running_mean
+	Div_398_0	Mul_399_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.7.conv2.norm.bias
+	Mul_399_0	Sub_400_0"Sub
+-
+	Div_393_0
+const_12Reshape_401_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.7.conv1.conv.weight
+Reshape_401_0	Mul_402_0"Mul
+-
+	Div_398_0
+const_12Reshape_403_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.7.conv2.conv.weight
+Reshape_403_0	Mul_404_0"Mul
+&
+	Sub_395_0
+	Sub_400_0	Add_405_0"Add
+Y
+>efficientloftr.backbone.stages.3.blocks.7.identity.running_var
+const_4	Add_406_0"Add
+
+	Add_406_0
+Sqrt_407_0"Sqrt
+W
+9efficientloftr.backbone.stages.3.blocks.7.identity.weight
+
+Sqrt_407_0	Div_408_0"Div
+\
+?efficientloftr.backbone.stages.3.blocks.7.identity.running_mean
+	Div_408_0	Mul_409_0"Mul
+T
+7efficientloftr.backbone.stages.3.blocks.7.identity.bias
+	Mul_409_0	Sub_410_0"Sub
+3
+	const_123ConstantOfShape_411_0"ConstantOfShape
+=
+ConstantOfShape_411_0EyeLike_412_0"EyeLike*
+dtype 
+*
+EyeLike_412_0
+	Div_408_0	Mul_413_0"Mul
+.
+	Mul_413_0
+	const_124Reshape_414_0"Reshape
+*
+	Mul_404_0
+Reshape_414_0	Add_415_0"Add
+&
+	Add_405_0
+	Sub_410_0	Add_416_0"Add
+%
+	Add_415_0
+const_14	Pad_417_0"Pad
+&
+	Mul_402_0
+	Pad_417_0	Add_418_0"Add
+p
+
+Relu_390_0
+	Add_418_0
+	Add_416_0
+Conv_419_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_419_0
+Relu_420_0"Relu
+[
+@efficientloftr.backbone.stages.3.blocks.8.conv1.norm.running_var
+const_4	Add_421_0"Add
+
+	Add_421_0
+Sqrt_422_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.8.conv1.norm.weight
+
+Sqrt_422_0	Div_423_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.8.conv1.norm.running_mean
+	Div_423_0	Mul_424_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.8.conv1.norm.bias
+	Mul_424_0	Sub_425_0"Sub
+[
+@efficientloftr.backbone.stages.3.blocks.8.conv2.norm.running_var
+const_4	Add_426_0"Add
+
+	Add_426_0
+Sqrt_427_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.8.conv2.norm.weight
+
+Sqrt_427_0	Div_428_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.8.conv2.norm.running_mean
+	Div_428_0	Mul_429_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.8.conv2.norm.bias
+	Mul_429_0	Sub_430_0"Sub
+-
+	Div_423_0
+const_12Reshape_431_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.8.conv1.conv.weight
+Reshape_431_0	Mul_432_0"Mul
+-
+	Div_428_0
+const_12Reshape_433_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.8.conv2.conv.weight
+Reshape_433_0	Mul_434_0"Mul
+&
+	Sub_425_0
+	Sub_430_0	Add_435_0"Add
+Y
+>efficientloftr.backbone.stages.3.blocks.8.identity.running_var
+const_4	Add_436_0"Add
+
+	Add_436_0
+Sqrt_437_0"Sqrt
+W
+9efficientloftr.backbone.stages.3.blocks.8.identity.weight
+
+Sqrt_437_0	Div_438_0"Div
+\
+?efficientloftr.backbone.stages.3.blocks.8.identity.running_mean
+	Div_438_0	Mul_439_0"Mul
+T
+7efficientloftr.backbone.stages.3.blocks.8.identity.bias
+	Mul_439_0	Sub_440_0"Sub
+3
+	const_123ConstantOfShape_441_0"ConstantOfShape
+=
+ConstantOfShape_441_0EyeLike_442_0"EyeLike*
+dtype 
+*
+EyeLike_442_0
+	Div_438_0	Mul_443_0"Mul
+.
+	Mul_443_0
+	const_124Reshape_444_0"Reshape
+*
+	Mul_434_0
+Reshape_444_0	Add_445_0"Add
+&
+	Add_435_0
+	Sub_440_0	Add_446_0"Add
+%
+	Add_445_0
+const_14	Pad_447_0"Pad
+&
+	Mul_432_0
+	Pad_447_0	Add_448_0"Add
+p
+
+Relu_420_0
+	Add_448_0
+	Add_446_0
+Conv_449_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_449_0
+Relu_450_0"Relu
+[
+@efficientloftr.backbone.stages.3.blocks.9.conv1.norm.running_var
+const_4	Add_451_0"Add
+
+	Add_451_0
+Sqrt_452_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.9.conv1.norm.weight
+
+Sqrt_452_0	Div_453_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.9.conv1.norm.running_mean
+	Div_453_0	Mul_454_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.9.conv1.norm.bias
+	Mul_454_0	Sub_455_0"Sub
+[
+@efficientloftr.backbone.stages.3.blocks.9.conv2.norm.running_var
+const_4	Add_456_0"Add
+
+	Add_456_0
+Sqrt_457_0"Sqrt
+Y
+;efficientloftr.backbone.stages.3.blocks.9.conv2.norm.weight
+
+Sqrt_457_0	Div_458_0"Div
+^
+Aefficientloftr.backbone.stages.3.blocks.9.conv2.norm.running_mean
+	Div_458_0	Mul_459_0"Mul
+V
+9efficientloftr.backbone.stages.3.blocks.9.conv2.norm.bias
+	Mul_459_0	Sub_460_0"Sub
+-
+	Div_453_0
+const_12Reshape_461_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.9.conv1.conv.weight
+Reshape_461_0	Mul_462_0"Mul
+-
+	Div_458_0
+const_12Reshape_463_0"Reshape
+\
+;efficientloftr.backbone.stages.3.blocks.9.conv2.conv.weight
+Reshape_463_0	Mul_464_0"Mul
+&
+	Sub_455_0
+	Sub_460_0	Add_465_0"Add
+Y
+>efficientloftr.backbone.stages.3.blocks.9.identity.running_var
+const_4	Add_466_0"Add
+
+	Add_466_0
+Sqrt_467_0"Sqrt
+W
+9efficientloftr.backbone.stages.3.blocks.9.identity.weight
+
+Sqrt_467_0	Div_468_0"Div
+\
+?efficientloftr.backbone.stages.3.blocks.9.identity.running_mean
+	Div_468_0	Mul_469_0"Mul
+T
+7efficientloftr.backbone.stages.3.blocks.9.identity.bias
+	Mul_469_0	Sub_470_0"Sub
+3
+	const_123ConstantOfShape_471_0"ConstantOfShape
+=
+ConstantOfShape_471_0EyeLike_472_0"EyeLike*
+dtype 
+*
+EyeLike_472_0
+	Div_468_0	Mul_473_0"Mul
+.
+	Mul_473_0
+	const_124Reshape_474_0"Reshape
+*
+	Mul_464_0
+Reshape_474_0	Add_475_0"Add
+&
+	Add_465_0
+	Sub_470_0	Add_476_0"Add
+%
+	Add_475_0
+const_14	Pad_477_0"Pad
+&
+	Mul_462_0
+	Pad_477_0	Add_478_0"Add
+p
+
+Relu_450_0
+	Add_478_0
+	Add_476_0
+Conv_479_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_479_0
+Relu_480_0"Relu
+\
+Aefficientloftr.backbone.stages.3.blocks.10.conv1.norm.running_var
+const_4	Add_481_0"Add
+
+	Add_481_0
+Sqrt_482_0"Sqrt
+Z
+<efficientloftr.backbone.stages.3.blocks.10.conv1.norm.weight
+
+Sqrt_482_0	Div_483_0"Div
+_
+Befficientloftr.backbone.stages.3.blocks.10.conv1.norm.running_mean
+	Div_483_0	Mul_484_0"Mul
+W
+:efficientloftr.backbone.stages.3.blocks.10.conv1.norm.bias
+	Mul_484_0	Sub_485_0"Sub
+\
+Aefficientloftr.backbone.stages.3.blocks.10.conv2.norm.running_var
+const_4	Add_486_0"Add
+
+	Add_486_0
+Sqrt_487_0"Sqrt
+Z
+<efficientloftr.backbone.stages.3.blocks.10.conv2.norm.weight
+
+Sqrt_487_0	Div_488_0"Div
+_
+Befficientloftr.backbone.stages.3.blocks.10.conv2.norm.running_mean
+	Div_488_0	Mul_489_0"Mul
+W
+:efficientloftr.backbone.stages.3.blocks.10.conv2.norm.bias
+	Mul_489_0	Sub_490_0"Sub
+-
+	Div_483_0
+const_12Reshape_491_0"Reshape
+]
+<efficientloftr.backbone.stages.3.blocks.10.conv1.conv.weight
+Reshape_491_0	Mul_492_0"Mul
+-
+	Div_488_0
+const_12Reshape_493_0"Reshape
+]
+<efficientloftr.backbone.stages.3.blocks.10.conv2.conv.weight
+Reshape_493_0	Mul_494_0"Mul
+&
+	Sub_485_0
+	Sub_490_0	Add_495_0"Add
+Z
+?efficientloftr.backbone.stages.3.blocks.10.identity.running_var
+const_4	Add_496_0"Add
+
+	Add_496_0
+Sqrt_497_0"Sqrt
+X
+:efficientloftr.backbone.stages.3.blocks.10.identity.weight
+
+Sqrt_497_0	Div_498_0"Div
+]
+@efficientloftr.backbone.stages.3.blocks.10.identity.running_mean
+	Div_498_0	Mul_499_0"Mul
+U
+8efficientloftr.backbone.stages.3.blocks.10.identity.bias
+	Mul_499_0	Sub_500_0"Sub
+3
+	const_123ConstantOfShape_501_0"ConstantOfShape
+=
+ConstantOfShape_501_0EyeLike_502_0"EyeLike*
+dtype 
+*
+EyeLike_502_0
+	Div_498_0	Mul_503_0"Mul
+.
+	Mul_503_0
+	const_124Reshape_504_0"Reshape
+*
+	Mul_494_0
+Reshape_504_0	Add_505_0"Add
+&
+	Add_495_0
+	Sub_500_0	Add_506_0"Add
+%
+	Add_505_0
+const_14	Pad_507_0"Pad
+&
+	Mul_492_0
+	Pad_507_0	Add_508_0"Add
+p
+
+Relu_480_0
+	Add_508_0
+	Add_506_0
+Conv_509_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_509_0
+Relu_510_0"Relu
+\
+Aefficientloftr.backbone.stages.3.blocks.11.conv1.norm.running_var
+const_4	Add_511_0"Add
+
+	Add_511_0
+Sqrt_512_0"Sqrt
+Z
+<efficientloftr.backbone.stages.3.blocks.11.conv1.norm.weight
+
+Sqrt_512_0	Div_513_0"Div
+_
+Befficientloftr.backbone.stages.3.blocks.11.conv1.norm.running_mean
+	Div_513_0	Mul_514_0"Mul
+W
+:efficientloftr.backbone.stages.3.blocks.11.conv1.norm.bias
+	Mul_514_0	Sub_515_0"Sub
+\
+Aefficientloftr.backbone.stages.3.blocks.11.conv2.norm.running_var
+const_4	Add_516_0"Add
+
+	Add_516_0
+Sqrt_517_0"Sqrt
+Z
+<efficientloftr.backbone.stages.3.blocks.11.conv2.norm.weight
+
+Sqrt_517_0	Div_518_0"Div
+_
+Befficientloftr.backbone.stages.3.blocks.11.conv2.norm.running_mean
+	Div_518_0	Mul_519_0"Mul
+W
+:efficientloftr.backbone.stages.3.blocks.11.conv2.norm.bias
+	Mul_519_0	Sub_520_0"Sub
+-
+	Div_513_0
+const_12Reshape_521_0"Reshape
+]
+<efficientloftr.backbone.stages.3.blocks.11.conv1.conv.weight
+Reshape_521_0	Mul_522_0"Mul
+-
+	Div_518_0
+const_12Reshape_523_0"Reshape
+]
+<efficientloftr.backbone.stages.3.blocks.11.conv2.conv.weight
+Reshape_523_0	Mul_524_0"Mul
+&
+	Sub_515_0
+	Sub_520_0	Add_525_0"Add
+Z
+?efficientloftr.backbone.stages.3.blocks.11.identity.running_var
+const_4	Add_526_0"Add
+
+	Add_526_0
+Sqrt_527_0"Sqrt
+X
+:efficientloftr.backbone.stages.3.blocks.11.identity.weight
+
+Sqrt_527_0	Div_528_0"Div
+]
+@efficientloftr.backbone.stages.3.blocks.11.identity.running_mean
+	Div_528_0	Mul_529_0"Mul
+U
+8efficientloftr.backbone.stages.3.blocks.11.identity.bias
+	Mul_529_0	Sub_530_0"Sub
+3
+	const_123ConstantOfShape_531_0"ConstantOfShape
+=
+ConstantOfShape_531_0EyeLike_532_0"EyeLike*
+dtype 
+*
+EyeLike_532_0
+	Div_528_0	Mul_533_0"Mul
+.
+	Mul_533_0
+	const_124Reshape_534_0"Reshape
+*
+	Mul_524_0
+Reshape_534_0	Add_535_0"Add
+&
+	Add_525_0
+	Sub_530_0	Add_536_0"Add
+%
+	Add_535_0
+const_14	Pad_537_0"Pad
+&
+	Mul_522_0
+	Pad_537_0	Add_538_0"Add
+p
+
+Relu_510_0
+	Add_538_0
+	Add_536_0
+Conv_539_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_539_0
+Relu_540_0"Relu
+\
+Aefficientloftr.backbone.stages.3.blocks.12.conv1.norm.running_var
+const_4	Add_541_0"Add
+
+	Add_541_0
+Sqrt_542_0"Sqrt
+Z
+<efficientloftr.backbone.stages.3.blocks.12.conv1.norm.weight
+
+Sqrt_542_0	Div_543_0"Div
+_
+Befficientloftr.backbone.stages.3.blocks.12.conv1.norm.running_mean
+	Div_543_0	Mul_544_0"Mul
+W
+:efficientloftr.backbone.stages.3.blocks.12.conv1.norm.bias
+	Mul_544_0	Sub_545_0"Sub
+\
+Aefficientloftr.backbone.stages.3.blocks.12.conv2.norm.running_var
+const_4	Add_546_0"Add
+
+	Add_546_0
+Sqrt_547_0"Sqrt
+Z
+<efficientloftr.backbone.stages.3.blocks.12.conv2.norm.weight
+
+Sqrt_547_0	Div_548_0"Div
+_
+Befficientloftr.backbone.stages.3.blocks.12.conv2.norm.running_mean
+	Div_548_0	Mul_549_0"Mul
+W
+:efficientloftr.backbone.stages.3.blocks.12.conv2.norm.bias
+	Mul_549_0	Sub_550_0"Sub
+-
+	Div_543_0
+const_12Reshape_551_0"Reshape
+]
+<efficientloftr.backbone.stages.3.blocks.12.conv1.conv.weight
+Reshape_551_0	Mul_552_0"Mul
+-
+	Div_548_0
+const_12Reshape_553_0"Reshape
+]
+<efficientloftr.backbone.stages.3.blocks.12.conv2.conv.weight
+Reshape_553_0	Mul_554_0"Mul
+&
+	Sub_545_0
+	Sub_550_0	Add_555_0"Add
+Z
+?efficientloftr.backbone.stages.3.blocks.12.identity.running_var
+const_4	Add_556_0"Add
+
+	Add_556_0
+Sqrt_557_0"Sqrt
+X
+:efficientloftr.backbone.stages.3.blocks.12.identity.weight
+
+Sqrt_557_0	Div_558_0"Div
+]
+@efficientloftr.backbone.stages.3.blocks.12.identity.running_mean
+	Div_558_0	Mul_559_0"Mul
+U
+8efficientloftr.backbone.stages.3.blocks.12.identity.bias
+	Mul_559_0	Sub_560_0"Sub
+3
+	const_123ConstantOfShape_561_0"ConstantOfShape
+=
+ConstantOfShape_561_0EyeLike_562_0"EyeLike*
+dtype 
+*
+EyeLike_562_0
+	Div_558_0	Mul_563_0"Mul
+.
+	Mul_563_0
+	const_124Reshape_564_0"Reshape
+*
+	Mul_554_0
+Reshape_564_0	Add_565_0"Add
+&
+	Add_555_0
+	Sub_560_0	Add_566_0"Add
+%
+	Add_565_0
+const_14	Pad_567_0"Pad
+&
+	Mul_552_0
+	Pad_567_0	Add_568_0"Add
+p
+
+Relu_540_0
+	Add_568_0
+	Add_566_0
+Conv_569_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_569_0
+Relu_570_0"Relu
+\
+Aefficientloftr.backbone.stages.3.blocks.13.conv1.norm.running_var
+const_4	Add_571_0"Add
+
+	Add_571_0
+Sqrt_572_0"Sqrt
+Z
+<efficientloftr.backbone.stages.3.blocks.13.conv1.norm.weight
+
+Sqrt_572_0	Div_573_0"Div
+_
+Befficientloftr.backbone.stages.3.blocks.13.conv1.norm.running_mean
+	Div_573_0	Mul_574_0"Mul
+W
+:efficientloftr.backbone.stages.3.blocks.13.conv1.norm.bias
+	Mul_574_0	Sub_575_0"Sub
+\
+Aefficientloftr.backbone.stages.3.blocks.13.conv2.norm.running_var
+const_4	Add_576_0"Add
+
+	Add_576_0
+Sqrt_577_0"Sqrt
+Z
+<efficientloftr.backbone.stages.3.blocks.13.conv2.norm.weight
+
+Sqrt_577_0	Div_578_0"Div
+_
+Befficientloftr.backbone.stages.3.blocks.13.conv2.norm.running_mean
+	Div_578_0	Mul_579_0"Mul
+W
+:efficientloftr.backbone.stages.3.blocks.13.conv2.norm.bias
+	Mul_579_0	Sub_580_0"Sub
+-
+	Div_573_0
+const_12Reshape_581_0"Reshape
+]
+<efficientloftr.backbone.stages.3.blocks.13.conv1.conv.weight
+Reshape_581_0	Mul_582_0"Mul
+-
+	Div_578_0
+const_12Reshape_583_0"Reshape
+]
+<efficientloftr.backbone.stages.3.blocks.13.conv2.conv.weight
+Reshape_583_0	Mul_584_0"Mul
+&
+	Sub_575_0
+	Sub_580_0	Add_585_0"Add
+Z
+?efficientloftr.backbone.stages.3.blocks.13.identity.running_var
+const_4	Add_586_0"Add
+
+	Add_586_0
+Sqrt_587_0"Sqrt
+X
+:efficientloftr.backbone.stages.3.blocks.13.identity.weight
+
+Sqrt_587_0	Div_588_0"Div
+]
+@efficientloftr.backbone.stages.3.blocks.13.identity.running_mean
+	Div_588_0	Mul_589_0"Mul
+U
+8efficientloftr.backbone.stages.3.blocks.13.identity.bias
+	Mul_589_0	Sub_590_0"Sub
+3
+	const_123ConstantOfShape_591_0"ConstantOfShape
+=
+ConstantOfShape_591_0EyeLike_592_0"EyeLike*
+dtype 
+*
+EyeLike_592_0
+	Div_588_0	Mul_593_0"Mul
+.
+	Mul_593_0
+	const_124Reshape_594_0"Reshape
+*
+	Mul_584_0
+Reshape_594_0	Add_595_0"Add
+&
+	Add_585_0
+	Sub_590_0	Add_596_0"Add
+%
+	Add_595_0
+const_14	Pad_597_0"Pad
+&
+	Mul_582_0
+	Pad_597_0	Add_598_0"Add
+p
+
+Relu_570_0
+	Add_598_0
+	Add_596_0
+Conv_599_0"Conv*
+kernel_shape@@ *
+pads@@@@ *
+strides@@ 
+
+
+Conv_599_0
+Relu_600_0"Relu
+
+
+Relu_600_0c"Identity
+
+
+Relu_191_0f4"Identity
+
+	Relu_82_0f2"Identitybackbone*Bconst_0J  C*Bconst_1J               *‚@B;efficientloftr.backbone.stages.0.blocks.0.conv1.norm.weightj
+locationmodel.safetensorsj
+offset63296j
+length256p*‡@B@efficientloftr.backbone.stages.0.blocks.0.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset63040j
+length256p*Bconst_4J¬Å'7*€@B9efficientloftr.backbone.stages.0.blocks.0.conv1.norm.biasj
+locationmodel.safetensorsj
+offset62528j
+length256p*ˆ@BAefficientloftr.backbone.stages.0.blocks.0.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset62784j
+length256p*‚@B;efficientloftr.backbone.stages.0.blocks.0.conv2.norm.weightj
+locationmodel.safetensorsj
+offset64576j
+length256p*‡@B@efficientloftr.backbone.stages.0.blocks.0.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset64320j
+length256p*€@B9efficientloftr.backbone.stages.0.blocks.0.conv2.norm.biasj
+locationmodel.safetensorsj
+offset63808j
+length256p*ˆ@BAefficientloftr.backbone.stages.0.blocks.0.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset64064j
+length256p*‰@B;efficientloftr.backbone.stages.0.blocks.0.conv1.conv.weightj
+locationmodel.safetensorsj
+offset60224j
+length2304p*0Bconst_12J ÿÿÿÿÿÿÿÿ                     *ˆ@B;efficientloftr.backbone.stages.0.blocks.0.conv2.conv.weightj
+locationmodel.safetensorsj
+offset63552j
+length256p*PBconst_14J@                                                            *ƒ@B;efficientloftr.backbone.stages.1.blocks.0.conv1.norm.weightj
+locationmodel.safetensorsj
+offset213056j
+length256p*ˆ@B@efficientloftr.backbone.stages.1.blocks.0.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset212800j
+length256p*@B9efficientloftr.backbone.stages.1.blocks.0.conv1.norm.biasj
+locationmodel.safetensorsj
+offset212288j
+length256p*‰@BAefficientloftr.backbone.stages.1.blocks.0.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset212544j
+length256p*ƒ@B;efficientloftr.backbone.stages.1.blocks.0.conv2.norm.weightj
+locationmodel.safetensorsj
+offset230464j
+length256p*ˆ@B@efficientloftr.backbone.stages.1.blocks.0.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset230208j
+length256p*@B9efficientloftr.backbone.stages.1.blocks.0.conv2.norm.biasj
+locationmodel.safetensorsj
+offset229696j
+length256p*‰@BAefficientloftr.backbone.stages.1.blocks.0.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset229952j
+length256p*‹@@B;efficientloftr.backbone.stages.1.blocks.0.conv1.conv.weightj
+locationmodel.safetensorsj
+offset64832j
+length147456p*‹@@B;efficientloftr.backbone.stages.1.blocks.0.conv2.conv.weightj
+locationmodel.safetensorsj
+offset213312j
+length16384p*@B9efficientloftr.backbone.stages.1.blocks.0.identity.weightj
+locationmodel.safetensorsj
+offset231488j
+length256p*†@B>efficientloftr.backbone.stages.1.blocks.0.identity.running_varj
+locationmodel.safetensorsj
+offset231232j
+length256p*@B7efficientloftr.backbone.stages.1.blocks.0.identity.biasj
+locationmodel.safetensorsj
+offset230720j
+length256p*‡@B?efficientloftr.backbone.stages.1.blocks.0.identity.running_meanj
+locationmodel.safetensorsj
+offset230976j
+length256p* Bconst_29J@       @       *0Bconst_30J @       @                     *ƒ@B;efficientloftr.backbone.stages.1.blocks.1.conv1.norm.weightj
+locationmodel.safetensorsj
+offset379968j
+length256p*ˆ@B@efficientloftr.backbone.stages.1.blocks.1.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset379712j
+length256p*@B9efficientloftr.backbone.stages.1.blocks.1.conv1.norm.biasj
+locationmodel.safetensorsj
+offset379200j
+length256p*‰@BAefficientloftr.backbone.stages.1.blocks.1.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset379456j
+length256p*ƒ@B;efficientloftr.backbone.stages.1.blocks.1.conv2.norm.weightj
+locationmodel.safetensorsj
+offset397376j
+length256p*ˆ@B@efficientloftr.backbone.stages.1.blocks.1.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset397120j
+length256p*@B9efficientloftr.backbone.stages.1.blocks.1.conv2.norm.biasj
+locationmodel.safetensorsj
+offset396608j
+length256p*‰@BAefficientloftr.backbone.stages.1.blocks.1.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset396864j
+length256p*Œ@@B;efficientloftr.backbone.stages.1.blocks.1.conv1.conv.weightj
+locationmodel.safetensorsj
+offset231744j
+length147456p*‹@@B;efficientloftr.backbone.stages.1.blocks.1.conv2.conv.weightj
+locationmodel.safetensorsj
+offset380224j
+length16384p*@B9efficientloftr.backbone.stages.1.blocks.1.identity.weightj
+locationmodel.safetensorsj
+offset398400j
+length256p*†@B>efficientloftr.backbone.stages.1.blocks.1.identity.running_varj
+locationmodel.safetensorsj
+offset398144j
+length256p*@B7efficientloftr.backbone.stages.1.blocks.1.identity.biasj
+locationmodel.safetensorsj
+offset397632j
+length256p*‡@B?efficientloftr.backbone.stages.1.blocks.1.identity.running_meanj
+locationmodel.safetensorsj
+offset397888j
+length256p*„€B;efficientloftr.backbone.stages.2.blocks.0.conv1.norm.weightj
+locationmodel.safetensorsj
+offset695104j
+length512p*‰€B@efficientloftr.backbone.stages.2.blocks.0.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset694592j
+length512p*‚€B9efficientloftr.backbone.stages.2.blocks.0.conv1.norm.biasj
+locationmodel.safetensorsj
+offset693568j
+length512p*Š€BAefficientloftr.backbone.stages.2.blocks.0.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset694080j
+length512p*„€B;efficientloftr.backbone.stages.2.blocks.0.conv2.norm.weightj
+locationmodel.safetensorsj
+offset729920j
+length512p*‰€B@efficientloftr.backbone.stages.2.blocks.0.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset729408j
+length512p*‚€B9efficientloftr.backbone.stages.2.blocks.0.conv2.norm.biasj
+locationmodel.safetensorsj
+offset728384j
+length512p*Š€BAefficientloftr.backbone.stages.2.blocks.0.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset728896j
+length512p*€@B;efficientloftr.backbone.stages.2.blocks.0.conv1.conv.weightj
+locationmodel.safetensorsj
+offset398656j
+length294912p*Œ€@B;efficientloftr.backbone.stages.2.blocks.0.conv2.conv.weightj
+locationmodel.safetensorsj
+offset695616j
+length32768p*…€B;efficientloftr.backbone.stages.2.blocks.1.conv1.norm.weightj
+locationmodel.safetensorsj
+offset1321792j
+length512p*Š€B@efficientloftr.backbone.stages.2.blocks.1.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset1321280j
+length512p*ƒ€B9efficientloftr.backbone.stages.2.blocks.1.conv1.norm.biasj
+locationmodel.safetensorsj
+offset1320256j
+length512p*‹€BAefficientloftr.backbone.stages.2.blocks.1.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset1320768j
+length512p*…€B;efficientloftr.backbone.stages.2.blocks.1.conv2.norm.weightj
+locationmodel.safetensorsj
+offset1389376j
+length512p*Š€B@efficientloftr.backbone.stages.2.blocks.1.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset1388864j
+length512p*ƒ€B9efficientloftr.backbone.stages.2.blocks.1.conv2.norm.biasj
+locationmodel.safetensorsj
+offset1387840j
+length512p*‹€BAefficientloftr.backbone.stages.2.blocks.1.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset1388352j
+length512p*Ž€€B;efficientloftr.backbone.stages.2.blocks.1.conv1.conv.weightj
+locationmodel.safetensorsj
+offset730432j
+length589824p*Ž€€B;efficientloftr.backbone.stages.2.blocks.1.conv2.conv.weightj
+locationmodel.safetensorsj
+offset1322304j
+length65536p*ƒ€B9efficientloftr.backbone.stages.2.blocks.1.identity.weightj
+locationmodel.safetensorsj
+offset1391424j
+length512p*ˆ€B>efficientloftr.backbone.stages.2.blocks.1.identity.running_varj
+locationmodel.safetensorsj
+offset1390912j
+length512p*€B7efficientloftr.backbone.stages.2.blocks.1.identity.biasj
+locationmodel.safetensorsj
+offset1389888j
+length512p*‰€B?efficientloftr.backbone.stages.2.blocks.1.identity.running_meanj
+locationmodel.safetensorsj
+offset1390400j
+length512p* Bconst_69J€       €       *0Bconst_70J €       €                     *…€B;efficientloftr.backbone.stages.2.blocks.2.conv1.norm.weightj
+locationmodel.safetensorsj
+offset1983296j
+length512p*Š€B@efficientloftr.backbone.stages.2.blocks.2.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset1982784j
+length512p*ƒ€B9efficientloftr.backbone.stages.2.blocks.2.conv1.norm.biasj
+locationmodel.safetensorsj
+offset1981760j
+length512p*‹€BAefficientloftr.backbone.stages.2.blocks.2.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset1982272j
+length512p*…€B;efficientloftr.backbone.stages.2.blocks.2.conv2.norm.weightj
+locationmodel.safetensorsj
+offset2050880j
+length512p*Š€B@efficientloftr.backbone.stages.2.blocks.2.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset2050368j
+length512p*ƒ€B9efficientloftr.backbone.stages.2.blocks.2.conv2.norm.biasj
+locationmodel.safetensorsj
+offset2049344j
+length512p*‹€BAefficientloftr.backbone.stages.2.blocks.2.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset2049856j
+length512p*€€B;efficientloftr.backbone.stages.2.blocks.2.conv1.conv.weightj
+locationmodel.safetensorsj
+offset1391936j
+length589824p*Ž€€B;efficientloftr.backbone.stages.2.blocks.2.conv2.conv.weightj
+locationmodel.safetensorsj
+offset1983808j
+length65536p*ƒ€B9efficientloftr.backbone.stages.2.blocks.2.identity.weightj
+locationmodel.safetensorsj
+offset2052928j
+length512p*ˆ€B>efficientloftr.backbone.stages.2.blocks.2.identity.running_varj
+locationmodel.safetensorsj
+offset2052416j
+length512p*€B7efficientloftr.backbone.stages.2.blocks.2.identity.biasj
+locationmodel.safetensorsj
+offset2051392j
+length512p*‰€B?efficientloftr.backbone.stages.2.blocks.2.identity.running_meanj
+locationmodel.safetensorsj
+offset2051904j
+length512p*…€B;efficientloftr.backbone.stages.2.blocks.3.conv1.norm.weightj
+locationmodel.safetensorsj
+offset2644800j
+length512p*Š€B@efficientloftr.backbone.stages.2.blocks.3.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset2644288j
+length512p*ƒ€B9efficientloftr.backbone.stages.2.blocks.3.conv1.norm.biasj
+locationmodel.safetensorsj
+offset2643264j
+length512p*‹€BAefficientloftr.backbone.stages.2.blocks.3.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset2643776j
+length512p*…€B;efficientloftr.backbone.stages.2.blocks.3.conv2.norm.weightj
+locationmodel.safetensorsj
+offset2712384j
+length512p*Š€B@efficientloftr.backbone.stages.2.blocks.3.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset2711872j
+length512p*ƒ€B9efficientloftr.backbone.stages.2.blocks.3.conv2.norm.biasj
+locationmodel.safetensorsj
+offset2710848j
+length512p*‹€BAefficientloftr.backbone.stages.2.blocks.3.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset2711360j
+length512p*€€B;efficientloftr.backbone.stages.2.blocks.3.conv1.conv.weightj
+locationmodel.safetensorsj
+offset2053440j
+length589824p*Ž€€B;efficientloftr.backbone.stages.2.blocks.3.conv2.conv.weightj
+locationmodel.safetensorsj
+offset2645312j
+length65536p*ƒ€B9efficientloftr.backbone.stages.2.blocks.3.identity.weightj
+locationmodel.safetensorsj
+offset2714432j
+length512p*ˆ€B>efficientloftr.backbone.stages.2.blocks.3.identity.running_varj
+locationmodel.safetensorsj
+offset2713920j
+length512p*€B7efficientloftr.backbone.stages.2.blocks.3.identity.biasj
+locationmodel.safetensorsj
+offset2712896j
+length512p*‰€B?efficientloftr.backbone.stages.2.blocks.3.identity.running_meanj
+locationmodel.safetensorsj
+offset2713408j
+length512p*†€B;efficientloftr.backbone.stages.3.blocks.0.conv1.norm.weightj
+locationmodel.safetensorsj
+offset3897664j
+length1024p*‹€B@efficientloftr.backbone.stages.3.blocks.0.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset3896640j
+length1024p*„€B9efficientloftr.backbone.stages.3.blocks.0.conv1.norm.biasj
+locationmodel.safetensorsj
+offset3894592j
+length1024p*Œ€BAefficientloftr.backbone.stages.3.blocks.0.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset3895616j
+length1024p*†€B;efficientloftr.backbone.stages.3.blocks.0.conv2.norm.weightj
+locationmodel.safetensorsj
+offset4032832j
+length1024p*‹€B@efficientloftr.backbone.stages.3.blocks.0.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset4031808j
+length1024p*„€B9efficientloftr.backbone.stages.3.blocks.0.conv2.norm.biasj
+locationmodel.safetensorsj
+offset4029760j
+length1024p*Œ€BAefficientloftr.backbone.stages.3.blocks.0.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset4030784j
+length1024p*€€B;efficientloftr.backbone.stages.3.blocks.0.conv1.conv.weightj
+locationmodel.safetensorsj
+offset2714944j
+length1179648p*€€B;efficientloftr.backbone.stages.3.blocks.0.conv2.conv.weightj
+locationmodel.safetensorsj
+offset3898688j
+length131072p*†€B;efficientloftr.backbone.stages.3.blocks.1.conv1.norm.weightj
+locationmodel.safetensorsj
+offset6396224j
+length1024p*‹€B@efficientloftr.backbone.stages.3.blocks.1.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset6395200j
+length1024p*„€B9efficientloftr.backbone.stages.3.blocks.1.conv1.norm.biasj
+locationmodel.safetensorsj
+offset6393152j
+length1024p*Œ€BAefficientloftr.backbone.stages.3.blocks.1.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset6394176j
+length1024p*†€B;efficientloftr.backbone.stages.3.blocks.1.conv2.norm.weightj
+locationmodel.safetensorsj
+offset6662464j
+length1024p*‹€B@efficientloftr.backbone.stages.3.blocks.1.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset6661440j
+length1024p*„€B9efficientloftr.backbone.stages.3.blocks.1.conv2.norm.biasj
+locationmodel.safetensorsj
+offset6659392j
+length1024p*Œ€BAefficientloftr.backbone.stages.3.blocks.1.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset6660416j
+length1024p*€€B;efficientloftr.backbone.stages.3.blocks.1.conv1.conv.weightj
+locationmodel.safetensorsj
+offset4033856j
+length2359296p*€€B;efficientloftr.backbone.stages.3.blocks.1.conv2.conv.weightj
+locationmodel.safetensorsj
+offset6397248j
+length262144p*„€B9efficientloftr.backbone.stages.3.blocks.1.identity.weightj
+locationmodel.safetensorsj
+offset6666560j
+length1024p*‰€B>efficientloftr.backbone.stages.3.blocks.1.identity.running_varj
+locationmodel.safetensorsj
+offset6665536j
+length1024p*‚€B7efficientloftr.backbone.stages.3.blocks.1.identity.biasj
+locationmodel.safetensorsj
+offset6663488j
+length1024p*Š€B?efficientloftr.backbone.stages.3.blocks.1.identity.running_meanj
+locationmodel.safetensorsj
+offset6664512j
+length1024p*!B	const_123J              *1B	const_124J                             *‡€B;efficientloftr.backbone.stages.3.blocks.2.conv1.norm.weightj
+locationmodel.safetensorsj
+offset19564864j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.2.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset19563840j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.2.conv1.norm.biasj
+locationmodel.safetensorsj
+offset19561792j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.2.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset19562816j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.2.conv2.norm.weightj
+locationmodel.safetensorsj
+offset19831104j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.2.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset19830080j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.2.conv2.norm.biasj
+locationmodel.safetensorsj
+offset19828032j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.2.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset19829056j
+length1024p*‘€€B;efficientloftr.backbone.stages.3.blocks.2.conv1.conv.weightj
+locationmodel.safetensorsj
+offset17202496j
+length2359296p*€€B;efficientloftr.backbone.stages.3.blocks.2.conv2.conv.weightj
+locationmodel.safetensorsj
+offset19565888j
+length262144p*…€B9efficientloftr.backbone.stages.3.blocks.2.identity.weightj
+locationmodel.safetensorsj
+offset19835200j
+length1024p*Š€B>efficientloftr.backbone.stages.3.blocks.2.identity.running_varj
+locationmodel.safetensorsj
+offset19834176j
+length1024p*ƒ€B7efficientloftr.backbone.stages.3.blocks.2.identity.biasj
+locationmodel.safetensorsj
+offset19832128j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.2.identity.running_meanj
+locationmodel.safetensorsj
+offset19833152j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.3.conv1.norm.weightj
+locationmodel.safetensorsj
+offset22198592j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.3.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset22197568j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.3.conv1.norm.biasj
+locationmodel.safetensorsj
+offset22195520j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.3.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset22196544j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.3.conv2.norm.weightj
+locationmodel.safetensorsj
+offset22464832j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.3.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset22463808j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.3.conv2.norm.biasj
+locationmodel.safetensorsj
+offset22461760j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.3.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset22462784j
+length1024p*‘€€B;efficientloftr.backbone.stages.3.blocks.3.conv1.conv.weightj
+locationmodel.safetensorsj
+offset19836224j
+length2359296p*€€B;efficientloftr.backbone.stages.3.blocks.3.conv2.conv.weightj
+locationmodel.safetensorsj
+offset22199616j
+length262144p*…€B9efficientloftr.backbone.stages.3.blocks.3.identity.weightj
+locationmodel.safetensorsj
+offset22468928j
+length1024p*Š€B>efficientloftr.backbone.stages.3.blocks.3.identity.running_varj
+locationmodel.safetensorsj
+offset22467904j
+length1024p*ƒ€B7efficientloftr.backbone.stages.3.blocks.3.identity.biasj
+locationmodel.safetensorsj
+offset22465856j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.3.identity.running_meanj
+locationmodel.safetensorsj
+offset22466880j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.4.conv1.norm.weightj
+locationmodel.safetensorsj
+offset24832320j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.4.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset24831296j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.4.conv1.norm.biasj
+locationmodel.safetensorsj
+offset24829248j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.4.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset24830272j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.4.conv2.norm.weightj
+locationmodel.safetensorsj
+offset25098560j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.4.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset25097536j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.4.conv2.norm.biasj
+locationmodel.safetensorsj
+offset25095488j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.4.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset25096512j
+length1024p*‘€€B;efficientloftr.backbone.stages.3.blocks.4.conv1.conv.weightj
+locationmodel.safetensorsj
+offset22469952j
+length2359296p*€€B;efficientloftr.backbone.stages.3.blocks.4.conv2.conv.weightj
+locationmodel.safetensorsj
+offset24833344j
+length262144p*…€B9efficientloftr.backbone.stages.3.blocks.4.identity.weightj
+locationmodel.safetensorsj
+offset25102656j
+length1024p*Š€B>efficientloftr.backbone.stages.3.blocks.4.identity.running_varj
+locationmodel.safetensorsj
+offset25101632j
+length1024p*ƒ€B7efficientloftr.backbone.stages.3.blocks.4.identity.biasj
+locationmodel.safetensorsj
+offset25099584j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.4.identity.running_meanj
+locationmodel.safetensorsj
+offset25100608j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.5.conv1.norm.weightj
+locationmodel.safetensorsj
+offset27466048j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.5.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset27465024j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.5.conv1.norm.biasj
+locationmodel.safetensorsj
+offset27462976j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.5.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset27464000j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.5.conv2.norm.weightj
+locationmodel.safetensorsj
+offset27732288j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.5.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset27731264j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.5.conv2.norm.biasj
+locationmodel.safetensorsj
+offset27729216j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.5.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset27730240j
+length1024p*‘€€B;efficientloftr.backbone.stages.3.blocks.5.conv1.conv.weightj
+locationmodel.safetensorsj
+offset25103680j
+length2359296p*€€B;efficientloftr.backbone.stages.3.blocks.5.conv2.conv.weightj
+locationmodel.safetensorsj
+offset27467072j
+length262144p*…€B9efficientloftr.backbone.stages.3.blocks.5.identity.weightj
+locationmodel.safetensorsj
+offset27736384j
+length1024p*Š€B>efficientloftr.backbone.stages.3.blocks.5.identity.running_varj
+locationmodel.safetensorsj
+offset27735360j
+length1024p*ƒ€B7efficientloftr.backbone.stages.3.blocks.5.identity.biasj
+locationmodel.safetensorsj
+offset27733312j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.5.identity.running_meanj
+locationmodel.safetensorsj
+offset27734336j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.6.conv1.norm.weightj
+locationmodel.safetensorsj
+offset30099776j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.6.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset30098752j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.6.conv1.norm.biasj
+locationmodel.safetensorsj
+offset30096704j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.6.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset30097728j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.6.conv2.norm.weightj
+locationmodel.safetensorsj
+offset30366016j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.6.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset30364992j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.6.conv2.norm.biasj
+locationmodel.safetensorsj
+offset30362944j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.6.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset30363968j
+length1024p*‘€€B;efficientloftr.backbone.stages.3.blocks.6.conv1.conv.weightj
+locationmodel.safetensorsj
+offset27737408j
+length2359296p*€€B;efficientloftr.backbone.stages.3.blocks.6.conv2.conv.weightj
+locationmodel.safetensorsj
+offset30100800j
+length262144p*…€B9efficientloftr.backbone.stages.3.blocks.6.identity.weightj
+locationmodel.safetensorsj
+offset30370112j
+length1024p*Š€B>efficientloftr.backbone.stages.3.blocks.6.identity.running_varj
+locationmodel.safetensorsj
+offset30369088j
+length1024p*ƒ€B7efficientloftr.backbone.stages.3.blocks.6.identity.biasj
+locationmodel.safetensorsj
+offset30367040j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.6.identity.running_meanj
+locationmodel.safetensorsj
+offset30368064j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.7.conv1.norm.weightj
+locationmodel.safetensorsj
+offset32733504j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.7.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset32732480j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.7.conv1.norm.biasj
+locationmodel.safetensorsj
+offset32730432j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.7.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset32731456j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.7.conv2.norm.weightj
+locationmodel.safetensorsj
+offset32999744j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.7.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset32998720j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.7.conv2.norm.biasj
+locationmodel.safetensorsj
+offset32996672j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.7.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset32997696j
+length1024p*‘€€B;efficientloftr.backbone.stages.3.blocks.7.conv1.conv.weightj
+locationmodel.safetensorsj
+offset30371136j
+length2359296p*€€B;efficientloftr.backbone.stages.3.blocks.7.conv2.conv.weightj
+locationmodel.safetensorsj
+offset32734528j
+length262144p*…€B9efficientloftr.backbone.stages.3.blocks.7.identity.weightj
+locationmodel.safetensorsj
+offset33003840j
+length1024p*Š€B>efficientloftr.backbone.stages.3.blocks.7.identity.running_varj
+locationmodel.safetensorsj
+offset33002816j
+length1024p*ƒ€B7efficientloftr.backbone.stages.3.blocks.7.identity.biasj
+locationmodel.safetensorsj
+offset33000768j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.7.identity.running_meanj
+locationmodel.safetensorsj
+offset33001792j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.8.conv1.norm.weightj
+locationmodel.safetensorsj
+offset35367232j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.8.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset35366208j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.8.conv1.norm.biasj
+locationmodel.safetensorsj
+offset35364160j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.8.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset35365184j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.8.conv2.norm.weightj
+locationmodel.safetensorsj
+offset35633472j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.8.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset35632448j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.8.conv2.norm.biasj
+locationmodel.safetensorsj
+offset35630400j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.8.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset35631424j
+length1024p*‘€€B;efficientloftr.backbone.stages.3.blocks.8.conv1.conv.weightj
+locationmodel.safetensorsj
+offset33004864j
+length2359296p*€€B;efficientloftr.backbone.stages.3.blocks.8.conv2.conv.weightj
+locationmodel.safetensorsj
+offset35368256j
+length262144p*…€B9efficientloftr.backbone.stages.3.blocks.8.identity.weightj
+locationmodel.safetensorsj
+offset35637568j
+length1024p*Š€B>efficientloftr.backbone.stages.3.blocks.8.identity.running_varj
+locationmodel.safetensorsj
+offset35636544j
+length1024p*ƒ€B7efficientloftr.backbone.stages.3.blocks.8.identity.biasj
+locationmodel.safetensorsj
+offset35634496j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.8.identity.running_meanj
+locationmodel.safetensorsj
+offset35635520j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.9.conv1.norm.weightj
+locationmodel.safetensorsj
+offset38000960j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.9.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset37999936j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.9.conv1.norm.biasj
+locationmodel.safetensorsj
+offset37997888j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.9.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset37998912j
+length1024p*‡€B;efficientloftr.backbone.stages.3.blocks.9.conv2.norm.weightj
+locationmodel.safetensorsj
+offset38267200j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.9.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset38266176j
+length1024p*…€B9efficientloftr.backbone.stages.3.blocks.9.conv2.norm.biasj
+locationmodel.safetensorsj
+offset38264128j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.9.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset38265152j
+length1024p*‘€€B;efficientloftr.backbone.stages.3.blocks.9.conv1.conv.weightj
+locationmodel.safetensorsj
+offset35638592j
+length2359296p*€€B;efficientloftr.backbone.stages.3.blocks.9.conv2.conv.weightj
+locationmodel.safetensorsj
+offset38001984j
+length262144p*…€B9efficientloftr.backbone.stages.3.blocks.9.identity.weightj
+locationmodel.safetensorsj
+offset38271296j
+length1024p*Š€B>efficientloftr.backbone.stages.3.blocks.9.identity.running_varj
+locationmodel.safetensorsj
+offset38270272j
+length1024p*ƒ€B7efficientloftr.backbone.stages.3.blocks.9.identity.biasj
+locationmodel.safetensorsj
+offset38268224j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.9.identity.running_meanj
+locationmodel.safetensorsj
+offset38269248j
+length1024p*‡€B<efficientloftr.backbone.stages.3.blocks.10.conv1.norm.weightj
+locationmodel.safetensorsj
+offset9029952j
+length1024p*Œ€BAefficientloftr.backbone.stages.3.blocks.10.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset9028928j
+length1024p*…€B:efficientloftr.backbone.stages.3.blocks.10.conv1.norm.biasj
+locationmodel.safetensorsj
+offset9026880j
+length1024p*€BBefficientloftr.backbone.stages.3.blocks.10.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset9027904j
+length1024p*‡€B<efficientloftr.backbone.stages.3.blocks.10.conv2.norm.weightj
+locationmodel.safetensorsj
+offset9296192j
+length1024p*Œ€BAefficientloftr.backbone.stages.3.blocks.10.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset9295168j
+length1024p*…€B:efficientloftr.backbone.stages.3.blocks.10.conv2.norm.biasj
+locationmodel.safetensorsj
+offset9293120j
+length1024p*€BBefficientloftr.backbone.stages.3.blocks.10.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset9294144j
+length1024p*‘€€B<efficientloftr.backbone.stages.3.blocks.10.conv1.conv.weightj
+locationmodel.safetensorsj
+offset6667584j
+length2359296p*€€B<efficientloftr.backbone.stages.3.blocks.10.conv2.conv.weightj
+locationmodel.safetensorsj
+offset9030976j
+length262144p*…€B:efficientloftr.backbone.stages.3.blocks.10.identity.weightj
+locationmodel.safetensorsj
+offset9300288j
+length1024p*Š€B?efficientloftr.backbone.stages.3.blocks.10.identity.running_varj
+locationmodel.safetensorsj
+offset9299264j
+length1024p*ƒ€B8efficientloftr.backbone.stages.3.blocks.10.identity.biasj
+locationmodel.safetensorsj
+offset9297216j
+length1024p*‹€B@efficientloftr.backbone.stages.3.blocks.10.identity.running_meanj
+locationmodel.safetensorsj
+offset9298240j
+length1024p*ˆ€B<efficientloftr.backbone.stages.3.blocks.11.conv1.norm.weightj
+locationmodel.safetensorsj
+offset11663680j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.11.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset11662656j
+length1024p*†€B:efficientloftr.backbone.stages.3.blocks.11.conv1.norm.biasj
+locationmodel.safetensorsj
+offset11660608j
+length1024p*Ž€BBefficientloftr.backbone.stages.3.blocks.11.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset11661632j
+length1024p*ˆ€B<efficientloftr.backbone.stages.3.blocks.11.conv2.norm.weightj
+locationmodel.safetensorsj
+offset11929920j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.11.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset11928896j
+length1024p*†€B:efficientloftr.backbone.stages.3.blocks.11.conv2.norm.biasj
+locationmodel.safetensorsj
+offset11926848j
+length1024p*Ž€BBefficientloftr.backbone.stages.3.blocks.11.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset11927872j
+length1024p*‘€€B<efficientloftr.backbone.stages.3.blocks.11.conv1.conv.weightj
+locationmodel.safetensorsj
+offset9301312j
+length2359296p*‘€€B<efficientloftr.backbone.stages.3.blocks.11.conv2.conv.weightj
+locationmodel.safetensorsj
+offset11664704j
+length262144p*†€B:efficientloftr.backbone.stages.3.blocks.11.identity.weightj
+locationmodel.safetensorsj
+offset11934016j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.11.identity.running_varj
+locationmodel.safetensorsj
+offset11932992j
+length1024p*„€B8efficientloftr.backbone.stages.3.blocks.11.identity.biasj
+locationmodel.safetensorsj
+offset11930944j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.11.identity.running_meanj
+locationmodel.safetensorsj
+offset11931968j
+length1024p*ˆ€B<efficientloftr.backbone.stages.3.blocks.12.conv1.norm.weightj
+locationmodel.safetensorsj
+offset14297408j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.12.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset14296384j
+length1024p*†€B:efficientloftr.backbone.stages.3.blocks.12.conv1.norm.biasj
+locationmodel.safetensorsj
+offset14294336j
+length1024p*Ž€BBefficientloftr.backbone.stages.3.blocks.12.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset14295360j
+length1024p*ˆ€B<efficientloftr.backbone.stages.3.blocks.12.conv2.norm.weightj
+locationmodel.safetensorsj
+offset14563648j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.12.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset14562624j
+length1024p*†€B:efficientloftr.backbone.stages.3.blocks.12.conv2.norm.biasj
+locationmodel.safetensorsj
+offset14560576j
+length1024p*Ž€BBefficientloftr.backbone.stages.3.blocks.12.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset14561600j
+length1024p*’€€B<efficientloftr.backbone.stages.3.blocks.12.conv1.conv.weightj
+locationmodel.safetensorsj
+offset11935040j
+length2359296p*‘€€B<efficientloftr.backbone.stages.3.blocks.12.conv2.conv.weightj
+locationmodel.safetensorsj
+offset14298432j
+length262144p*†€B:efficientloftr.backbone.stages.3.blocks.12.identity.weightj
+locationmodel.safetensorsj
+offset14567744j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.12.identity.running_varj
+locationmodel.safetensorsj
+offset14566720j
+length1024p*„€B8efficientloftr.backbone.stages.3.blocks.12.identity.biasj
+locationmodel.safetensorsj
+offset14564672j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.12.identity.running_meanj
+locationmodel.safetensorsj
+offset14565696j
+length1024p*ˆ€B<efficientloftr.backbone.stages.3.blocks.13.conv1.norm.weightj
+locationmodel.safetensorsj
+offset16931136j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.13.conv1.norm.running_varj
+locationmodel.safetensorsj
+offset16930112j
+length1024p*†€B:efficientloftr.backbone.stages.3.blocks.13.conv1.norm.biasj
+locationmodel.safetensorsj
+offset16928064j
+length1024p*Ž€BBefficientloftr.backbone.stages.3.blocks.13.conv1.norm.running_meanj
+locationmodel.safetensorsj
+offset16929088j
+length1024p*ˆ€B<efficientloftr.backbone.stages.3.blocks.13.conv2.norm.weightj
+locationmodel.safetensorsj
+offset17197376j
+length1024p*€BAefficientloftr.backbone.stages.3.blocks.13.conv2.norm.running_varj
+locationmodel.safetensorsj
+offset17196352j
+length1024p*†€B:efficientloftr.backbone.stages.3.blocks.13.conv2.norm.biasj
+locationmodel.safetensorsj
+offset17194304j
+length1024p*Ž€BBefficientloftr.backbone.stages.3.blocks.13.conv2.norm.running_meanj
+locationmodel.safetensorsj
+offset17195328j
+length1024p*’€€B<efficientloftr.backbone.stages.3.blocks.13.conv1.conv.weightj
+locationmodel.safetensorsj
+offset14568768j
+length2359296p*‘€€B<efficientloftr.backbone.stages.3.blocks.13.conv2.conv.weightj
+locationmodel.safetensorsj
+offset16932160j
+length262144p*†€B:efficientloftr.backbone.stages.3.blocks.13.identity.weightj
+locationmodel.safetensorsj
+offset17201472j
+length1024p*‹€B?efficientloftr.backbone.stages.3.blocks.13.identity.running_varj
+locationmodel.safetensorsj
+offset17200448j
+length1024p*„€B8efficientloftr.backbone.stages.3.blocks.13.identity.biasj
+locationmodel.safetensorsj
+offset17198400j
+length1024p*Œ€B@efficientloftr.backbone.stages.3.blocks.13.identity.running_meanj
+locationmodel.safetensorsj
+offset17199424j
+length1024pZ
+image
+
+
+h
+wb 
+c
+
+
+€
+h8
+w8b!
+f4
+
+
+€
+h4
+w4b 
+f2
+
+
+@
+h2
+w2B
+ 
