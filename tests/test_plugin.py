@@ -10,6 +10,7 @@ from qgis.core import QgsApplication, QgsProcessingContext, QgsProcessingFeedbac
 
 import magic_georeferencer
 from magic_georeferencer.core.basemaps import automatic_sources, tile_sources
+from magic_georeferencer.core.errors import explain
 from magic_georeferencer.core.raster import COMPRESSION, RESAMPLING
 from magic_georeferencer.ui import options
 
@@ -60,6 +61,18 @@ def test_unloading(iface, known_answer):
     iface.removeToolBarIcon.assert_called_once()
     iface.removeCustomActionForLayerType.assert_called_once()
     iface.removeDockWidget.assert_called_once()
+
+
+def test_unexpected_errors_are_logged(plugin):
+    entries = []
+    QgsApplication.messageLog().messageReceived.connect(lambda *entry: entries.append(entry))
+    try:
+        raise ValueError("a surprise")
+    except ValueError as error:
+        assert "a surprise" in explain(error)
+    message, tag, _ = entries[-1]
+    assert tag == "Magic Georeferencer"
+    assert "Traceback" in message
 
 
 def test_without_user_interface():

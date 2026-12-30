@@ -1,15 +1,24 @@
-"""Connects the plugin to QGIS: menu, toolbar, layer menu and Processing toolbox."""
+"""Connects the plugin to QGIS: menu, toolbar, layer menu, Processing toolbox and log."""
 
+import logging
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Optional
 
-from qgis.core import QgsApplication, QgsMapLayerType, QgsProviderRegistry
+from qgis.core import Qgis, QgsApplication, QgsMapLayerType, QgsMessageLog, QgsProviderRegistry
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction
 
 NAME = "Magic Georeferencer"
+
+
+class LogHandler(logging.Handler):
+    """Shows what the modules of the plugin log in the panel "Log Messages" of QGIS."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        level = Qgis.MessageLevel.Warning if record.levelno >= logging.WARNING else Qgis.MessageLevel.Info
+        QgsMessageLog.logMessage(self.format(record), NAME, level, False)
 
 
 class Plugin:
@@ -19,6 +28,10 @@ class Plugin:
         self._iface = iface  # None if there is no user interface, as in qgis_process
         self._menu_actions: list[QAction] = []
         self._panel = self._batch = self._provider = None
+        self._log_handler = LogHandler()
+        logger = logging.getLogger(__package__)
+        logger.setLevel(logging.INFO)
+        logger.addHandler(self._log_handler)
 
     def initProcessing(self) -> None:
         from .processing_provider import Provider
@@ -43,6 +56,7 @@ class Plugin:
         self._iface.addCustomActionForLayerType(self._layer_action, "", QgsMapLayerType.RasterLayer, True)
 
     def unload(self) -> None:
+        logging.getLogger(__package__).removeHandler(self._log_handler)
         if self._provider:
             QgsApplication.processingRegistry().removeProvider(self._provider)
         if not self._iface:

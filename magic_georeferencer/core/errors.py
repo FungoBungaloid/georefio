@@ -18,4 +18,4 @@ def explain(error: Exception) -> str:
     if isinstance(error, (GeoreferencingError, RuntimeError, OSError)):
         return str(error)
     logger.error("Unexpected error", exc_info=error)
-    return f"Unexpected error: {error!r}. The log has the details."
+    return f"Unexpected error: {error!r}. There are details under View > Panels > Log Messages."

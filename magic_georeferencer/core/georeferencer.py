@@ -8,6 +8,7 @@ The panel, the batch dialog and the Processing algorithm all take the same steps
 The first one is the slow one. The second can be repeated with other options.
 """
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +33,8 @@ from .locations import Location
 from .raster import image_size, read_image, write_georeferenced
 from .robust import BLOCKS, best_kind, block_weights, held_out_error
 from .transforms import TRANSFORMS, Transform
+
+logger = logging.getLogger(__name__)
 
 READ_SIZE = 2048  # pixels; more than the aligner makes use of
 
@@ -170,6 +173,8 @@ def match_image(
     gray = to_gray(pixels)
     gray[pixels[..., 3] == 0] = BACKGROUND
     suitable = [basemap for basemap in basemaps if basemap.kind == location.reference] or basemaps
+    names = " or ".join(basemap.name for basemap in suitable)
+    logger.info("Matching %s (%d x %d pixels) with %s: %s", image, *size, names, location)
     points, index = Aligner(network, gray, [basemap.render for basemap in suitable], progress).align(location.view)
     basemap = suitable[index]
     return Match(
