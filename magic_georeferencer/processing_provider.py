@@ -134,6 +134,12 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
 
     def prepareAlgorithm(self, parameters, context, _feedback) -> bool:
         """Collect everything that belongs to the main thread."""
+        layer = self.parameterAsRasterLayer(parameters, self.IMAGE, context)
+        if layer is None:
+            raise QgsProcessingException(self.invalidRasterError(parameters, self.IMAGE))
+        self._image = Path(
+            QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source()).get("path") or ""
+        )
         layers = self.parameterAsLayerList(parameters, self.LAYERS, context)
         if layers:
             self._basemaps = [
@@ -149,12 +155,6 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
         if not crs.isValid() and project:
             crs = project.crs()
         self._crs = crs if crs.isValid() else matching_crs()
-        layer = self.parameterAsRasterLayer(parameters, self.IMAGE, context)
-        if layer is None:
-            raise QgsProcessingException(self.invalidRasterError(parameters, self.IMAGE))
-        self._image = Path(
-            QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source()).get("path") or ""
-        )
         return True
 
     def processAlgorithm(self, parameters, context, feedback) -> dict:

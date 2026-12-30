@@ -1,8 +1,11 @@
-"""Whether maps are drawn exactly where they belong."""
+"""Drawing maps, and whether everything on them is exactly where it belongs."""
+
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
 from qgis.core import QgsProject, QgsRasterLayer
+from qgis.PyQt.QtCore import Qt
 
 from magic_georeferencer.core.aligner import Window
 from magic_georeferencer.core.basemaps import Basemap, TileSource, array_to_image, matching_crs
@@ -61,3 +64,17 @@ def test_placement(layer, picture):
 def test_empty_map(layer):
     with pytest.raises(GeoreferencingError, match=r"The reference map \(World\) is empty here"):
         Basemap("World", [layer]).render(Window(WORLD, 0, PIXEL, 128, 96))
+
+
+def test_layers_are_deleted_along_with_the_map(layer):
+    """Qt puts this off if they belong to another thread, until that one ends. QGIS crashes if it is closed before."""
+    deleted = []
+    with ThreadPoolExecutor(1) as other_thread:
+        for use in True, False:
+            basemap = Basemap("World", [layer])
+            basemap._layers[0].willBeDeleted.connect(lambda: deleted.append(True), Qt.ConnectionType.DirectConnection)
+            if use:
+                other_thread.submit(basemap.render, Window(0, 0, PIXEL, 128, 96))
+                other_thread.submit(int).result()  # the thread has let go of the map when it gets here
+            del basemap
+        assert len(deleted) == 2

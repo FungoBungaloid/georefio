@@ -71,10 +71,7 @@ def matching_crs() -> QgsCoordinateReferenceSystem:
 
 
 class Basemap:
-    """Layers to match an image with.
-
-    Create it in the main thread; after that, use it in one other thread only.
-    """
+    """Layers to match an image with. Create it in the main thread, then use it in one thread at a time."""
 
     def __init__(
         self,
@@ -90,18 +87,32 @@ class Basemap:
         for layer in self._layers:
             if _is_tiled(layer) and "tilePixelRatio" not in layer.source():
                 layer.setDataSource(f"{layer.source()}&tilePixelRatio=1", layer.name(), "wms")
-            layer.moveToThread(None)  # free to be taken over by the rendering thread
         # QGIS moves the pixels of raster layers around by up to one pixel, depending on the version. So draw
         # them four times as large and scale the result down. That's not for servers that draw maps on demand.
         rasters = [layer for layer in self._layers if isinstance(layer, QgsRasterLayer)]
         exact = not rasters or any(layer.providerType() != "gdal" and not _is_tiled(layer) for layer in rasters)
         self._oversampling = 1 if exact else 4
+        self._move_layers(None)
+
+    def __del__(self):
+        # If they belonged to another thread, Qt would delete them when that one ends. Then QGIS crashes if it has
+        # been closed in the meantime.
+        self._move_layers(QThread.currentThread())
+
+    def _move_layers(self, thread: Optional[QThread]) -> None:
+        """Between uses they belong to no thread, because only then any other one can take them over."""
+        for layer in self._layers:
+            layer.moveToThread(thread)
 
     def render(self, window: Window) -> np.ndarray:
         """Draw part of the map as uint8 [height, width, 4]."""
-        for layer in self._layers:
-            if layer.thread() is None:
-                layer.moveToThread(QThread.currentThread())
+        self._move_layers(QThread.currentThread())
+        try:
+            return self._draw(window)
+        finally:
+            self._move_layers(None)
+
+    def _draw(self, window: Window) -> np.ndarray:
         settings = QgsMapSettings()
         settings.setTransformContext(self.transform_context)
         settings.setDestinationCrs(matching_crs())
