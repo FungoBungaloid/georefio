@@ -14,4 +14,5 @@ skip-magic-trailing-comma = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", "tests"]
+faulthandler_timeout = 900  # seconds after which a test that hangs shows where
 filterwarnings = ["ignore:Neither .* has been explicitly called:FutureWarning"]  # a global switch of GDAL

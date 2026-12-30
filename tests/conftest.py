@@ -48,6 +48,8 @@ def pytest_collection_modifyitems(config, items):
 def qgis():
     application = QgsApplication([], True)
     application.initQgis()
+    # Without a password for its encrypted storage, QGIS would ask for one, or wait for the keychain of macOS forever.
+    QgsApplication.authManager().setMasterPassword("password of the tests", True)
     yield application
     application.exitQgis()
 

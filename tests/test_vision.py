@@ -151,6 +151,8 @@ def test_settings(monkeypatch):
     saved = [QgsSettings().value(name) for name in QgsSettings().allKeys() if name.startswith("magic_georeferencer")]
     assert "new key" not in saved
     assert default.model not in saved  # so that later versions of the plugin can come with a newer one
+    vision._session_keys.clear()  # as if QGIS was started again
+    assert Assistant.from_settings().key == "new key"
 
 
 def test_unencrypted_keys_of_earlier_versions_are_taken_over_once(monkeypatch):
