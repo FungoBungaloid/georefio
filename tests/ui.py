@@ -1,5 +1,7 @@
 """Using windows the way a person does: only what is visible can be seen and clicked."""
 
+from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtGui import QTextDocumentFragment
 from qgis.PyQt.QtWidgets import QAbstractButton, QComboBox, QLabel, QWidget
 
 
@@ -27,7 +29,14 @@ def choose(widget: QWidget, choice: str) -> None:
 
 def text_of(widget: QWidget) -> str:
     """Everything that is written on a widget."""
-    return "\n".join(part.text() for kind in (QLabel, QAbstractButton) for part in _visible(widget, kind))
+    texts = [_without_markup(label) for label in _visible(widget, QLabel)]
+    return "\n".join(texts + [button.text() for button in _visible(widget, QAbstractButton)])
+
+
+def _without_markup(label: QLabel) -> str:
+    if label.textFormat() == Qt.TextFormat.PlainText or "<" not in label.text():
+        return label.text()
+    return QTextDocumentFragment.fromHtml(label.text()).toPlainText()
 
 
 def _visible(widget: QWidget, kind: type) -> list:

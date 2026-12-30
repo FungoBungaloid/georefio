@@ -70,6 +70,14 @@ def test_other_options_change_the_result_without_matching_again(positioned, monk
     assert len(layers("old plan_georef")) == 1
 
 
+def test_names_are_not_taken_for_markup(positioned, map_layer, wait):
+    map_layer.setName("Town <1900>")
+    choose(positioned, "Visible layers of the map")  # updates the list
+    choose(positioned, "Layer: Town <1900>")
+    press(positioned, "Georeference")
+    wait(lambda: "matches Town <1900>." in text_of(positioned))
+
+
 def test_looking_at_the_matches(positioned, wait):
     press(positioned, "Georeference")
     wait(lambda: "Done." in text_of(positioned))
@@ -182,10 +190,10 @@ def test_place_that_the_project_cannot_show(panel, iface, map_layer, tmp_path, w
 
 
 def test_asking_a_vision_model(positioned, iface, monkeypatch, wait):
-    location = Location(View(*MIDDLE, 700, 500, rotation=90, centred=False), "some-model: It says “Town”.")
+    location = Location(View(*MIDDLE, 700, 500, rotation=90, centred=False), "some-model: It says <b>Town</b>.")
     monkeypatch.setattr(VisionDialog, "ask", lambda *_: MagicMock(model="some-model", locate=lambda *_: location))
     follow(positioned, "ask")
-    wait(lambda: "It says “Town”." in text_of(positioned))
+    wait(lambda: "It says <b>Town</b>." in text_of(positioned))  # as it was written, not as markup
     assert iface.mapCanvas().extent().center().x() == pytest.approx(MIDDLE[0])
     assert positioned._overlay.view().rotation == pytest.approx(90)
 

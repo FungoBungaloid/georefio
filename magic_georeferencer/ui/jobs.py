@@ -4,7 +4,7 @@ from functools import partial
 from typing import Any, Callable, ClassVar, Optional
 
 from qgis.core import QgsApplication, QgsFeedback, QgsTask
-from qgis.PyQt.QtCore import pyqtSignal
+from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtWidgets import QProgressBar, QVBoxLayout, QWidget
 
 from ..core.errors import Cancelled, explain
@@ -76,6 +76,7 @@ class JobBox(QWidget):
         super().__init__()
         self._job: Optional[Job] = None
         self._text = text_label()
+        self._text.setTextFormat(Qt.TextFormat.PlainText)  # some of it comes from servers and vision models
         self._bar = QProgressBar()
         self._progress = row(self._bar, button("Cancel", self.cancel))
         self._progress.hide()

@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from functools import partial
+from html import escape
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -293,7 +294,7 @@ class Panel(QgsDockWidget):
             verdict = (
                 "<b>Please check the result.</b> Only part of the image matches the map, and the rest may be off. "
             )
-        self._verdict.setText(verdict + solution.describe())
+        self._verdict.setText(verdict + escape(solution.describe()))
         self._refresh()
         if is_new:
             self._show_at(view_from_corners(solution.corners(), solution.crs))

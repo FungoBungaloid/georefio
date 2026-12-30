@@ -1,6 +1,7 @@
 """Consent and settings for asking a vision model where images are."""
 
 from collections.abc import Sequence
+from html import escape
 from pathlib import Path
 from typing import Optional
 
@@ -16,7 +17,7 @@ class VisionDialog(QDialog):
     def __init__(self, images: Sequence[Path], parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.setWindowTitle("Ask a vision model")
-        what = images[0].name if len(images) == 1 else f"{len(images)} images"
+        what = escape(images[0].name) if len(images) == 1 else f"{len(images)} images"
         text = QLabel(
             f"A vision model can estimate where an image is from place names and shapes. For this, a reduced copy "
             f"of <b>{what}</b> is sent to the service you choose, which may charge you for it."
