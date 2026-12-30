@@ -18,6 +18,7 @@ import shutil
 import sys
 import sysconfig
 import zipfile
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from typing import Callable, NamedTuple, Optional
@@ -99,24 +100,9 @@ def install(progress: Progress = lambda fraction, message: None, feedback: Optio
         logger.info("Saved the model to %s", _model_dir())
 
 
-_network: Optional[Network] = None
-_network_uses_gpu = False
-
-
+@lru_cache(maxsize=1)
 def load_network(use_gpu: bool = False) -> Network:
     """The network, ready to use. Loading takes a second; later calls return the same one."""
-    global _network, _network_uses_gpu
-    if _network is None or _network_uses_gpu != use_gpu:
-        _network, _network_uses_gpu = _load(use_gpu), use_gpu
-    return _network
-
-
-def unload_network() -> None:
-    global _network
-    _network = None
-
-
-def _load(use_gpu: bool) -> Network:
     if not is_installed():
         raise GeoreferencingError(
             "The matching model has not been downloaded yet. The panel of the plugin offers to do so, "

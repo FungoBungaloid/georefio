@@ -130,7 +130,8 @@ def internet(monkeypatch, tmp_path):
     monkeypatch.setattr(runtime, "WEIGHTS_URL", "weights")
     monkeypatch.setattr(runtime, "WEIGHTS_SIZE", len(files["weights"]))
     monkeypatch.setattr(runtime, "WEIGHTS_SHA256", hash_of(files["weights"]))
-    # There may be a real one.
+    # The real one may be there, too.
+    runtime.load_network.cache_clear()
     monkeypatch.delitem(sys.modules, "onnxruntime", raising=False)
     monkeypatch.setattr(sys, "path", [folder for folder in sys.path if not Path(folder, "onnxruntime").exists()])
     return files, requests

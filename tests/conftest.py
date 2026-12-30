@@ -69,7 +69,7 @@ def network():
         yield runtime.load_network()
     finally:
         runtime.home = home
-        runtime.unload_network()
+        runtime.load_network.cache_clear()
 
 
 @pytest.fixture(scope="session")

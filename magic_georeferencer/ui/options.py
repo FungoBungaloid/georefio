@@ -52,6 +52,8 @@ class ReferenceCombo(RememberingCombo):
         self._canvas = canvas
         super().__init__("reference", self._choices(), parent)
         self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        names = " or ".join(source.name for source in automatic_sources())
+        self.setToolTip(f"The best online map is {names}, whichever matches better.")
 
     def showPopup(self) -> None:
         self.set_choices(self._choices(), self.currentData())  # layers may have come or gone
@@ -81,7 +83,7 @@ class ReferenceCombo(RememberingCombo):
             layer for layer in QgsProject.instance().mapLayers().values() if layer.type() == QgsMapLayerType.RasterLayer
         ]
         return {
-            "automatic": " or ".join(source.name for source in automatic_sources()),
+            "automatic": "Best online map",
             **{key: source.name for key, source in tile_sources().items()},
             "visible": "Visible layers of the map",
             **{

@@ -112,7 +112,9 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
             QgsProcessingParameterExtent(self.EXTENT, "Where to look", optional=True),
             QgsProcessingParameterFile(self.POSITIONS, "List of positions", optional=True),
             width,
-            enum(self.REFERENCE, "Match with", ["Automatic", *(source.name for source in tile_sources().values())]),
+            enum(
+                self.REFERENCE, "Match with", ["Best online map", *(source.name for source in tile_sources().values())]
+            ),
             QgsProcessingParameterMultipleLayers(self.LAYERS, "Match with these layers instead", optional=True),
             enum(self.TRANSFORMATION, "Transformation", ["auto", *TRANSFORMS]),
             QgsProcessingParameterCrs(
