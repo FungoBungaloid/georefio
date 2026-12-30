@@ -41,7 +41,9 @@ class TileSource(NamedTuple):
         for key, value in ("type", "xyz"), ("url", self.url), ("zmin", "0"), ("zmax", str(self.max_zoom)):
             uri.setParam(key, value)
         layer = QgsRasterLayer(bytes(uri.encodedUri()).decode(), self.name, "wms")
-        layer.setAttribution(self.attribution)
+        metadata = layer.metadata()
+        metadata.setRights([self.attribution])  # what the expression map_credits() shows
+        layer.setMetadata(metadata)
         return layer
 
     def basemap(self, transform_context: Optional[QgsCoordinateTransformContext] = None) -> "Basemap":

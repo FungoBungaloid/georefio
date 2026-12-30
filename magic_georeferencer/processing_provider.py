@@ -1,5 +1,6 @@
 """The plugin's algorithms for the Processing toolbox, models, scripts and ``qgis_process``."""
 
+from inspect import cleandoc
 from pathlib import Path
 from typing import Callable
 
@@ -62,7 +63,7 @@ class _Algorithm(QgsProcessingAlgorithm):
         return QIcon(ICON)
 
     def shortHelpString(self) -> str:
-        return type(self).__doc__
+        return cleandoc(type(self).__doc__)
 
 
 class Georeference(_Algorithm):
@@ -114,7 +115,9 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
             enum(self.REFERENCE, "Match with", ["Automatic", *(source.name for source in tile_sources().values())]),
             QgsProcessingParameterMultipleLayers(self.LAYERS, "Match with these layers instead", optional=True),
             enum(self.TRANSFORMATION, "Transformation", ["auto", *TRANSFORMS]),
-            QgsProcessingParameterCrs(self.CRS, "Coordinate system of the result", defaultValue="ProjectCrs"),
+            QgsProcessingParameterCrs(
+                self.CRS, "Coordinate system of the result, if not that of the project", optional=True
+            ),
             resampling,
             compression,
             QgsProcessingParameterRasterDestination(self.OUTPUT, "Georeferenced image"),
@@ -140,6 +143,10 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
             name = self.parameterAsEnumString(parameters, self.REFERENCE, context)
             sources = [source for source in tile_sources().values() if source.name == name] or automatic_sources()
             self._basemaps = [source.basemap(context.transformContext()) for source in sources]
+        crs, project = self.parameterAsCrs(parameters, self.CRS, context), context.project()
+        if not crs.isValid() and project:
+            crs = project.crs()
+        self._crs = crs if crs.isValid() else matching_crs()
         layer = self.parameterAsRasterLayer(parameters, self.IMAGE, context)
         if layer is None:
             raise QgsProcessingException(self.invalidRasterError(parameters, self.IMAGE))
@@ -149,9 +156,8 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
         return True
 
     def processAlgorithm(self, parameters, context, feedback) -> dict:
-        crs = self.parameterAsCrs(parameters, self.CRS, context)
         options = Options(
-            crs if crs.isValid() else matching_crs(),
+            self._crs,
             *(
                 self.parameterAsEnumString(parameters, name, context)
                 for name in (self.TRANSFORMATION, self.RESAMPLING, self.COMPRESSION)
@@ -219,7 +225,12 @@ from huggingface.co, about 90 MB together. Does nothing if they are there alread
         pass
 
     def processAlgorithm(self, _parameters, _context, feedback) -> dict:
-        return _run(lambda progress: runtime.install(progress, feedback) or {}, feedback)
+        def work(progress: Callable[..., None]) -> dict:
+            runtime.install(progress, feedback)
+            feedback.pushInfo(f"Ready. The files are in {runtime.home()}.")
+            return {}
+
+        return _run(work, feedback)
 
 
 def _run(work: Callable[[Callable[..., None]], dict], feedback: QgsProcessingFeedback) -> dict:

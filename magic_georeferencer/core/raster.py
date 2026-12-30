@@ -80,7 +80,8 @@ def write_georeferenced(
 
     def callback(fraction, _message, _data):
         try:
-            progress(fraction)
+            if not stopped:
+                progress(fraction)
         except BaseException as error:  # must not pass through GDAL
             stopped.append(error)
         return not stopped
@@ -105,7 +106,7 @@ def write_georeferenced(
         os.replace(partial, target)
     except RuntimeError:
         if stopped:
-            raise stopped[0] from None
+            raise stopped.pop() from None  # popped, or it would keep itself and the open files alive
         raise
     finally:
         partial.unlink(missing_ok=True)

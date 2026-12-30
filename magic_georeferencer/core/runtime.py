@@ -42,6 +42,9 @@ WEIGHTS_SHA256 = "2f9fab3e87396a9de84488cb08b1cc54c82ab9ba510c737cf0a0945c6354b8
 # On Windows the DirectML build runs on the CPU as well as on any graphics card.
 PACKAGE = "onnxruntime-directml" if sys.platform == "win32" else "onnxruntime"
 INDEX_URL = f"https://pypi.org/simple/{PACKAGE}/"
+# From this version on, ONNX Runtime needs a C++ runtime from 2024 or later. QGIS for Windows brings its own,
+# and if that is older, importing ONNX Runtime makes QGIS crash.
+WINDOWS_LIMIT = (1, 21)
 GPU_PROVIDERS = ("CUDAExecutionProvider", "DmlExecutionProvider")
 
 Progress = Callable[[float, str], None]
@@ -169,21 +172,21 @@ def _fetch_index(feedback: Optional[QgsFeedback]) -> dict:
     return json.loads(_download(INDEX_URL, feedback=feedback, accept="application/vnd.pypi.simple.v1+json"))
 
 
-def choose_wheel(
-    index: dict, python: str = "cp{}{}".format(*sys.version_info), runs_here: Optional[Callable[[str], bool]] = None
-) -> Wheel:
+def choose_wheel(index: dict) -> Wheel:
     """The newest release in a PyPI index that works with this Python version and system."""
-    runs_here = runs_here or _platform_tag_matches
+    python = "cp{}{}".format(*sys.version_info)
     wheels: list[Wheel] = []
     for file in index["files"]:
         match = re.fullmatch(r"[^-]+-([\d.]+)-(\w+)-(\w+)-([\w.]+)\.whl", file["filename"])
-        if match and not file.get("yanked") and match[2] == match[3] == python and runs_here(match[4]):
+        if match and not file.get("yanked") and match[2] == match[3] == python and _platform_tag_matches(match[4]):
             version = tuple(int(part) for part in match[1].split("."))
             wheels.append(Wheel(version, file["filename"], file["url"], file["size"], file["hashes"]["sha256"]))
     if not wheels:
         raise GeoreferencingError(
             f"There is no {PACKAGE} for Python {platform.python_version()} on {platform.platform()}."
         )
+    if sys.platform == "win32":
+        wheels = [wheel for wheel in wheels if wheel.version < WINDOWS_LIMIT] or wheels
     return max(wheels)
 
 
