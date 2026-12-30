@@ -26,7 +26,8 @@ the image is almost in the right place already. Of 24 test images that we placed
 - The download works again ([#53](https://github.com/FungoBungaloid/georefio/issues/53)), can be cancelled
   ([#52](https://github.com/FungoBungaloid/georefio/issues/52)), and can wait until later
   ([#54](https://github.com/FungoBungaloid/georefio/issues/54)).
-- The [user guide](docs/user-guide.md#if-something-doesnt-work) explains how to get rid of the packages of version 1.
+- The [user guide](https://github.com/FungoBungaloid/georefio/blob/main/docs/user-guide.md#if-something-doesnt-work)
+  explains how to get rid of the packages of version 1.
 
 ### Use
 
