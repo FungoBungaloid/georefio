@@ -1,0 +1,129 @@
+"""Work that happens in the background while QGIS stays usable."""
+
+from functools import partial
+from typing import Any, Callable, ClassVar, Optional
+
+from qgis.core import QgsApplication, QgsFeedback, QgsTask
+from qgis.PyQt.QtCore import pyqtSignal
+from qgis.PyQt.QtWidgets import QProgressBar, QVBoxLayout, QWidget
+
+from ..core.errors import Cancelled, explain
+from .widgets import button, row, text_label
+
+
+class Job(QgsTask):
+    """Calls `work(job)` in a background thread and reports the outcome in the main thread.
+
+    The work has to call `job.report()` now and then, which is where cancelling takes effect.
+    """
+
+    message = pyqtSignal(str)  # what is being done
+    interim = pyqtSignal(object)  # for the work to hand over results before it is finished
+    succeeded = pyqtSignal(object)  # with the result of the work
+    failed = pyqtSignal(str)  # with an explanation; empty if cancelled
+
+    _unfinished: ClassVar[set["Job"]] = set()  # Python would delete them otherwise
+
+    def __init__(self, description: str, work: Callable[["Job"], Any]):
+        super().__init__(description, QgsTask.Flag.CanCancel)
+        self.feedback = QgsFeedback()  # for QGIS functions that can be interrupted
+        self._work = work
+        self._result: Any = None
+        self._error = ""
+        self._message = ""
+
+    def start(self) -> None:
+        self._unfinished.add(self)
+        QgsApplication.taskManager().addTask(self)
+
+    def report(self, fraction: float, message: str = "") -> None:
+        if self.isCanceled():
+            raise Cancelled
+        self.setProgress(100 * fraction)
+        if message and message != self._message:
+            self._message = message
+            self.message.emit(message)
+
+    def cancel(self) -> None:
+        self.feedback.cancel()
+        super().cancel()
+
+    def run(self) -> bool:
+        try:
+            self._result = self._work(self)
+            return True
+        except Cancelled:
+            return False
+        except Exception as error:
+            if not self.isCanceled():
+                self._error = explain(error)
+            return False
+
+    def finished(self, successful: bool) -> None:
+        self._unfinished.discard(self)
+        if successful:
+            self.succeeded.emit(self._result)
+        else:
+            self.failed.emit(self._error)
+
+
+class JobBox(QWidget):
+    """Runs one job at a time, and tells the user how it is going and what went wrong."""
+
+    changed = pyqtSignal()  # a job has started or ended
+
+    def __init__(self):
+        super().__init__()
+        self._job: Optional[Job] = None
+        self._text = text_label()
+        self._bar = QProgressBar()
+        self._progress = row(self._bar, button("Cancel", self.cancel))
+        self._progress.hide()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._text)
+        layout.addWidget(self._progress)
+
+    @property
+    def busy(self) -> bool:
+        return self._job is not None
+
+    def say(self, text: str) -> None:
+        self._text.setText(text)
+
+    def warn(self, text: str) -> None:
+        self._text.setText(text and f"⚠ {text}")
+
+    def cancel(self) -> None:
+        if self._job:
+            self._job.cancel()
+
+    def run(
+        self,
+        description: str,
+        work: Callable[[Job], Any],
+        done: Callable[[Any], None],
+        interim: Callable[[Any], None] = lambda result: None,
+        failed: Callable[[], None] = lambda: None,
+    ) -> None:
+        """Start a job. If another one is still running, it is cancelled and its result ignored."""
+        self.cancel()
+        job = self._job = Job(description, work)
+        job.progressChanged.connect(lambda percent: self._bar.setValue(int(percent)))
+        job.message.connect(self.say)
+        job.interim.connect(interim)
+        job.succeeded.connect(partial(self._end, job, done))
+        job.failed.connect(partial(self._end, job, lambda error: (failed(), self.warn(error))))
+        self.say(description)
+        self._bar.setValue(0)
+        self._progress.show()
+        job.start()
+        self.changed.emit()
+
+    def _end(self, job: Job, handler: Callable[[Any], None], outcome: Any) -> None:
+        if job is self._job:
+            self._job = None
+            self.say("")
+            self._progress.hide()
+            self.changed.emit()
+            handler(outcome)

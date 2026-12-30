@@ -8,18 +8,19 @@ enough for the search in ``aligner.py`` to start from.
 import math
 import re
 from bisect import bisect_left
+from collections.abc import Iterable, Sequence
 from pathlib import Path, PureWindowsPath
-from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Sequence, Set, Tuple
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from osgeo import gdal
 from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
+    QgsCoordinateTransformContext,
     QgsCsException,
     QgsExifTools,
     QgsPointXY,
-    QgsProject,
     QgsProviderRegistry,
     QgsRectangle,
     QgsVectorLayer,
@@ -52,8 +53,8 @@ class Location(NamedTuple):
 
 
 def view_from_corners(corners: Sequence[QgsPointXY], crs: QgsCoordinateReferenceSystem) -> Optional[View]:
-    """Where to look for an image whose top left, top right, bottom right and bottom left corners are near these points."""
-    to_map = QgsCoordinateTransform(crs, matching_crs(), QgsProject.instance().transformContext())
+    """Where to look for an image with corners near these points: top left, top right, bottom right, bottom left."""
+    to_map = _transform(crs, matching_crs())
     try:
         points = [to_map.transform(corner) for corner in corners]
     except QgsCsException:
@@ -64,23 +65,30 @@ def view_from_corners(corners: Sequence[QgsPointXY], crs: QgsCoordinateReference
     width, height = np.linalg.norm(right), np.linalg.norm(down)
     if not np.isfinite(corners).all() or width == 0 or height == 0:
         return None
-    return View(*corners.mean(axis=0).tolist(), float(width), float(height), math.degrees(math.atan2(-right[1], right[0])))
+    return View(
+        *corners.mean(axis=0).tolist(), float(width), float(height), math.degrees(math.atan2(-right[1], right[0]))
+    )
 
 
 def view_from_extent(extent: QgsRectangle, crs: QgsCoordinateReferenceSystem) -> Optional[View]:
     """Where to look for an image that roughly fills a rectangle."""
     x_min, y_min, x_max, y_max = extent.toRectF().getCoords()
-    return view_from_corners([QgsPointXY(x_min, y_max), QgsPointXY(x_max, y_max),
-                              QgsPointXY(x_max, y_min), QgsPointXY(x_min, y_min)], crs)
+    return view_from_corners(
+        [QgsPointXY(x_min, y_max), QgsPointXY(x_max, y_max), QgsPointXY(x_max, y_min), QgsPointXY(x_min, y_min)], crs
+    )
 
 
-def view_around(point: QgsPointXY, crs: QgsCoordinateReferenceSystem, image: Path,
-                width: float = DEFAULT_WIDTH, rotation: float = 0.0) -> Optional[View]:
+def view_around(
+    point: QgsPointXY,
+    crs: QgsCoordinateReferenceSystem,
+    image: Path,
+    width: float = DEFAULT_WIDTH,
+    rotation: float = 0.0,
+) -> Optional[View]:
     """Where to look for an image with a known centre whose longer side covers about `width` metres."""
-    project = QgsProject.instance().transformContext()
     try:
-        latitude = QgsCoordinateTransform(crs, QgsCoordinateReferenceSystem("EPSG:4326"), project).transform(point).y()
-        centre = QgsCoordinateTransform(crs, matching_crs(), project).transform(point)
+        latitude = _transform(crs, QgsCoordinateReferenceSystem("EPSG:4326")).transform(point).y()
+        centre = _transform(crs, matching_crs()).transform(point)
     except QgsCsException:
         return None
     pixels = np.array(image_size(image))
@@ -105,8 +113,10 @@ def _from_georeferencing(image: Path, crs: QgsCoordinateReferenceSystem) -> Opti
     if transform is None or (not wkt and abs(transform[1]) == abs(transform[5]) == 1 and transform[0] == 0):
         return None  # the second case is plain pixel coordinates
     width, height = dataset.RasterXSize, dataset.RasterYSize
-    corners = [QgsPointXY(*gdal.ApplyGeoTransform(transform, x, y))
-               for x, y in ((0, 0), (width, 0), (width, height), (0, height))]
+    corners = [
+        QgsPointXY(*gdal.ApplyGeoTransform(transform, x, y))
+        for x, y in ((0, 0), (width, 0), (width, height), (0, height))
+    ]
     sidecar = image.with_suffix(".prj")
     if not wkt and sidecar.is_file():
         wkt = sidecar.read_text(errors="replace")
@@ -121,8 +131,14 @@ def _from_photo(image: Path, width: float) -> Optional[Location]:
     if not found or (point.x() == 0 and point.y() == 0):
         return None
     # Drones also record height above ground and heading, which tells how much a photo covers.
-    height, focal_length, heading = (_number(QgsExifTools.readTag(path, key)) for key in (
-        "Xmp.drone-dji.RelativeAltitude", "Exif.Photo.FocalLengthIn35mmFilm", "Xmp.drone-dji.GimbalYawDegree"))
+    height, focal_length, heading = (
+        _number(QgsExifTools.readTag(path, key))
+        for key in (
+            "Xmp.drone-dji.RelativeAltitude",
+            "Exif.Photo.FocalLengthIn35mmFilm",
+            "Xmp.drone-dji.GimbalYawDegree",
+        )
+    )
     if height and focal_length and height > 0:
         width = height * 36 / focal_length  # 35 mm film is 36 mm wide
     view = view_around(QgsPointXY(point), QgsCoordinateReferenceSystem("EPSG:4326"), image, width, heading or 0.0)
@@ -152,12 +168,14 @@ class Index:
 
     MAX_GAP = 600  # seconds between a photo and the beginning or end of a track
 
-    def __init__(self, path: Path, images: Iterable[Path], crs: QgsCoordinateReferenceSystem, width: float = DEFAULT_WIDTH):
+    def __init__(
+        self, path: Path, images: Iterable[Path], crs: QgsCoordinateReferenceSystem, width: float = DEFAULT_WIDTH
+    ):
         """`crs` is assumed for coordinates that come without one, `width` if there is no column for it."""
         self._name, self._crs, self._width = path.name, crs, width
         wanted = {name for image in images for name in _names(image.name)}
-        columns: Dict[Tuple[int, int], Dict[str, _Entry]] = {}  # numbers of layer and column -> image name -> entry
-        track: List[Tuple[float, QgsPointXY, QgsCoordinateReferenceSystem]] = []
+        columns: dict[tuple[int, int], dict[str, _Entry]] = {}  # numbers of layer and column -> image name -> entry
+        track: list[tuple[float, QgsPointXY, QgsCoordinateReferenceSystem]] = []
         layers = _open_layers(path)
         for i, layer in enumerate(layers):
             names = [field.name().lower() for field in layer.fields()]
@@ -174,8 +192,10 @@ class Index:
                     elif isinstance(value, QDateTime) and value.isValid() and extent.width() == extent.height() == 0:
                         track.append((_utc_seconds(value), extent.center(), layer.crs()))
         if not layers:
-            raise GeoreferencingError(f"There are no positions in {path.name}. A table needs a column with the names of the "
-                                "images and the columns \u201clon\u201d and \u201clat\u201d.")
+            raise GeoreferencingError(
+                f"There are no positions in {path.name}. A table needs a column with the names of the "
+                "images and the columns “lon” and “lat”."
+            )
         self._entries = max(columns.values(), key=len, default={})
         self._track = sorted(track, key=lambda point: point[0])
         self._times = [time for time, _, _ in self._track]
@@ -191,34 +211,53 @@ class Index:
         view = self._view(image, _Entry(*self._position_at(time), None, None))
         return view and Location(view, f"time of the photo and track in {self._name}", "imagery")
 
-    def _position_at(self, time: float) -> Tuple[QgsRectangle, QgsCoordinateReferenceSystem]:
+    def _position_at(self, time: float) -> tuple[QgsRectangle, QgsCoordinateReferenceSystem]:
         i = bisect_left(self._times, time)
-        (start_time, start, crs), (end_time, end, _) = self._track[max(i - 1, 0)], self._track[min(i, len(self._track) - 1)]
+        (start_time, start, crs), (end_time, end, _) = (
+            self._track[max(i - 1, 0)],
+            self._track[min(i, len(self._track) - 1)],
+        )
         fraction = min(max((time - start_time) / ((end_time - start_time) or 1), 0), 1)
         point = start + (end - start) * fraction
         return QgsRectangle(point, point), crs
 
     def _view(self, image: Path, entry: _Entry) -> Optional[View]:
         extent = entry.extent
-        crs = entry.crs if entry.crs.isValid() else _likely_crs(
-            [QgsPointXY(extent.xMinimum(), extent.yMinimum()), QgsPointXY(extent.xMaximum(), extent.yMaximum())], self._crs)
+        crs = (
+            entry.crs
+            if entry.crs.isValid()
+            else _likely_crs(
+                [QgsPointXY(extent.xMinimum(), extent.yMinimum()), QgsPointXY(extent.xMaximum(), extent.yMaximum())],
+                self._crs,
+            )
+        )
         if extent.width() > 0 and extent.height() > 0:
             return view_from_extent(extent, crs)
         return view_around(extent.center(), crs, image, entry.width or self._width, entry.rotation or 0.0)
 
 
-def _open_layers(path: Path) -> List[QgsVectorLayer]:
+def _open_layers(path: Path) -> list[QgsVectorLayer]:
     """All layers with geometry in a vector file."""
     options = ""
     if path.suffix.lower() in (".csv", ".tsv", ".txt"):
-        options = "".join(f"|option:{key}_POSSIBLE_NAMES={','.join(names)}" for key, names in (
-            ("X", LONGITUDE), ("Y", LATITUDE), ("GEOM", ("wkt", "geometry", "geom"))))
-    layers = [QgsVectorLayer(sublayer.uri() + options, sublayer.name(), "ogr")
-              for sublayer in QgsProviderRegistry.instance().querySublayers(str(path)) if sublayer.providerKey() == "ogr"]
+        options = "".join(
+            f"|option:{key}_POSSIBLE_NAMES={','.join(names)}"
+            for key, names in (("X", LONGITUDE), ("Y", LATITUDE), ("GEOM", ("wkt", "geometry", "geom")))
+        )
+    layers = [
+        QgsVectorLayer(sublayer.uri() + options, sublayer.name(), "ogr")
+        for sublayer in QgsProviderRegistry.instance().querySublayers(str(path))
+        if sublayer.providerKey() == "ogr"
+    ]
     return [layer for layer in layers if layer.isValid() and layer.isSpatial()]
 
 
 # --- helpers ---
+
+
+def _transform(source: QgsCoordinateReferenceSystem, target: QgsCoordinateReferenceSystem) -> QgsCoordinateTransform:
+    """Without the settings of the project, which don't matter for a rough position and belong to the main thread."""
+    return QgsCoordinateTransform(source, target, QgsCoordinateTransformContext())
 
 
 def _likely_crs(points: Sequence[QgsPointXY], fallback: QgsCoordinateReferenceSystem) -> QgsCoordinateReferenceSystem:
@@ -228,7 +267,7 @@ def _likely_crs(points: Sequence[QgsPointXY], fallback: QgsCoordinateReferenceSy
     return fallback
 
 
-def _names(text: str) -> Set[str]:
+def _names(text: str) -> set[str]:
     """The names an image goes by: that of its file, with and without the extension."""
     path = PureWindowsPath(text.strip().lower())  # understands both kinds of slashes
     return {path.name, path.stem}
@@ -241,7 +280,7 @@ def _number(value: Any) -> Optional[float]:
         return None
 
 
-def _first_number(row: Dict[str, Any], columns: Sequence[str]) -> Optional[float]:
+def _first_number(row: dict[str, Any], columns: Sequence[str]) -> Optional[float]:
     return next((number for number in (_number(row.get(column)) for column in columns) if number is not None), None)
 
 
@@ -253,7 +292,9 @@ def _utc_seconds(time: QDateTime) -> float:
 
 
 def _time_taken(image: Path) -> Optional[float]:
-    time, offset = (QgsExifTools.readTag(str(image), f"Exif.Photo.{key}") for key in ("DateTimeOriginal", "OffsetTimeOriginal"))
+    time, offset = (
+        QgsExifTools.readTag(str(image), f"Exif.Photo.{key}") for key in ("DateTimeOriginal", "OffsetTimeOriginal")
+    )
     if not isinstance(time, QDateTime) or not time.isValid():
         return None
     zone = re.fullmatch(r"([+-])(\d\d):(\d\d)", str(offset).strip())

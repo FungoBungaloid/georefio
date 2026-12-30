@@ -6,8 +6,9 @@ directory that holds copies of them together with the official weights file, see
 ``core/runtime.py``.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import NamedTuple, Sequence, Tuple
+from typing import NamedTuple
 
 import numpy as np
 
@@ -59,22 +60,33 @@ class Network:
         return Features(*self._backbone.run(["c", "f4", "f2"], {"image": gray}))
 
     def match(self, first: Features, second: Features, min_score: float = 0.1, precise: bool = True) -> Matches:
-        """Match two images. Without `precise`, positions are only good to about 8 pixels but take a third of the time."""
+        """Match two images. Without `precise`, positions are only good to about 8 pixels, but that is much faster."""
         cells1, cells2, score, attended1, attended2 = self._coarse.run(
             ["cells0", "cells1", "scores", "attended0", "attended1"],
-            {"c0": first.coarse, "c1": second.coarse, "min_score": np.array(min_score, np.float32)})
+            {"c0": first.coarse, "c1": second.coarse, "min_score": np.array(min_score, np.float32)},
+        )
         if not precise or len(score) == 0:
             return Matches(_cell_positions(cells1, first), _cell_positions(cells2, second), score)
-        points1, points2 = self._fine.run(["keypoints0", "keypoints1"], {
-            "attended0": attended1, "f4_0": first.quarter, "f2_0": first.half, "cells0": cells1,
-            "attended1": attended2, "f4_1": second.quarter, "f2_1": second.half, "cells1": cells2})
+        points1, points2 = self._fine.run(
+            ["keypoints0", "keypoints1"],
+            {
+                "attended0": attended1,
+                "f4_0": first.quarter,
+                "f2_0": first.half,
+                "cells0": cells1,
+                "attended1": attended2,
+                "f4_1": second.quarter,
+                "f2_1": second.half,
+                "cells1": cells2,
+            },
+        )
         return Matches(points1.astype(float), points2.astype(float), score)
 
     def check(self) -> None:
         """Raise an error if the network does not find a known shift in a random drawing."""
         drawing = np.full((288, 288), 255, np.uint8)
         for x, y, w, h, gray in np.random.default_rng(0).integers((0, 0, 8, 8, 0), (270, 270, 60, 60, 255), (60, 5)):
-            drawing[y:y + h, x:x + w] = gray
+            drawing[y : y + h, x : x + w] = gray
         matches = self.match(self.features(drawing[:256, :256]), self.features(drawing[16:272, 24:280]))
         error = np.abs(matches.first - matches.second - (24, 16)).max(axis=1)
         if (error < 1).sum() < 100:

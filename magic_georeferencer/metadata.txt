@@ -1,72 +1,23 @@
 [general]
 name=Magic Georeferencer
+description=Georeferences scanned maps and aerial photos automatically, by matching them with online maps
+about=Load a scanned map, a plan or an aerial photo, move the map to roughly the same place, and press a button: a neural network finds corresponding points in both, and the plugin writes a georeferenced copy of the image. It copes with old maps, other map styles, rotated scans and photos matched with maps.
+    .
+    Many images can be georeferenced in one go, with positions from a table, a GPS track, the images themselves or, if you want, a vision model. There are also algorithms for the Processing toolbox.
+    .
+    Images are matched on your computer. Before the first use, the plugin offers to download what it needs for this (about 90 MB): ONNX Runtime from pypi.org and the MatchAnything model from huggingface.co. It doesn't install any Python packages into QGIS.
+version=2.0.0
+changelog=See https://github.com/FungoBungaloid/georefio/blob/main/CHANGELOG.md
 qgisMinimumVersion=3.22
-description=AI-powered automatic image georeferencing using MatchAnything deep learning model
-version=1.1.0
+qgisMaximumVersion=4.99
+hasProcessingProvider=yes
 author=Magic Georeferencer Team
 email=contact@example.com
-
-about=Automatically georeference maps, aerial photos, and sketches using the MatchAnything deep learning model. Simply navigate to the approximate location and let AI find the matching features.
-    .
-    Features:
-    - Zero manual GCP placement - fully automated
-    - Cross-modality support (maps to aerial, aerial to maps, sketches to maps)
-    - Progressive multi-scale refinement for improved accuracy
-    - GPU acceleration with automatic CPU fallback
-    - Confidence-based match filtering
-    .
-    Requirements:
-    - QGIS 3.22 or higher (Windows, macOS, Linux)
-    - Python 3.9+ (bundled with QGIS)
-    - 8 GB RAM minimum, 16 GB recommended
-    - ~2 GB disk space for model cache
-    - Optional: NVIDIA GPU with CUDA for faster processing
-    .
-    External Dependencies (auto-installed on first run):
-    - PyTorch >= 2.0.0 and TorchVision >= 0.15.0 (deep learning framework)
-    - Transformers >= 4.30.0 (HuggingFace model support)
-    - OpenCV >= 4.8.0 (image processing)
-    - SciPy >= 1.9.0 (scientific computing)
-    .
-    The plugin automatically downloads the AI model weights (~400 MB) from HuggingFace on first use.
-    .
-    Platform Support: Works on Windows, macOS, and Linux. GPU acceleration requires NVIDIA CUDA-capable GPU (optional, CPU fallback available).
-    .
-    License: Apache License 2.0
-
-tracker=https://github.com/FungoBungaloid/georefio/issues
-repository=https://github.com/FungoBungaloid/georefio
-tags=georeferencing, machine learning, AI, automation, image matching, deep learning, raster
-
-homepage=https://github.com/FungoBungaloid/georefio
 category=Raster
 icon=icon.png
+tags=georeferencing,georeferencer,image matching,historical maps,aerial photos,scanned maps,machine learning,ai,raster
+homepage=https://github.com/FungoBungaloid/georefio
+repository=https://github.com/FungoBungaloid/georefio
+tracker=https://github.com/FungoBungaloid/georefio/issues
 experimental=True
 deprecated=False
-
-changelog=
-    1.1.0 - Robustness and bulk georeferencing
-        - Batch location hints from capture-path manifests (CSV/GeoJSON/GPX),
-          world files, GeoTIFF tags, and EXIF GPS; vision AI is now an
-          optional fallback instead of a requirement
-        - Georeferencing uses bundled GDAL Python bindings (no PATH setup)
-        - Matching searches around the extent estimate instead of re-rendering
-          identical tiles; quality backoff no longer re-runs model inference
-        - Uses the transformers keypoint post-processing API when available
-        - Structured logging to the QGIS message log; many small fixes
-    1.0.0 - Initial release
-        - AI-powered automatic georeferencing
-        - MatchAnything EfficientLoFTR model integration
-        - GPU and CPU support with auto-detection
-        - Progressive multi-scale refinement
-        - Quality presets (Strict/Balanced/Permissive)
-        - Multi-source basemap support (OSM, ESRI)
-        - Comprehensive documentation
-
-credits=Built on MatchAnything by He et al. (2025)
-    https://github.com/zju3dv/MatchAnything
-    .
-    Uses HuggingFace Transformers for model management
-    Basemap tiles from OpenStreetMap and ESRI
-    .
-    Co-developed using Claude Code by Anthropic

@@ -20,7 +20,7 @@ import sysconfig
 import zipfile
 from io import BytesIO
 from pathlib import Path
-from typing import Callable, List, NamedTuple, Optional, Tuple
+from typing import Callable, NamedTuple, Optional
 
 from qgis.core import QgsApplication, QgsBlockingNetworkRequest, QgsFeedback
 from qgis.PyQt.QtCore import QUrl
@@ -32,8 +32,10 @@ from .errors import GeoreferencingError
 logger = logging.getLogger(__name__)
 
 WEIGHTS = "model.safetensors"
-WEIGHTS_URL = ("https://huggingface.co/zju-community/matchanything_eloftr/resolve/"
-               "7bd52a4d5e2ca0f7c4edfaa518a25fb1cd6eea47/model.safetensors")
+WEIGHTS_URL = (
+    "https://huggingface.co/zju-community/matchanything_eloftr/resolve/"
+    "7bd52a4d5e2ca0f7c4edfaa518a25fb1cd6eea47/model.safetensors"
+)
 WEIGHTS_SIZE = 64263488
 WEIGHTS_SHA256 = "2f9fab3e87396a9de84488cb08b1cc54c82ab9ba510c737cf0a0945c6354b859"
 
@@ -48,7 +50,7 @@ Progress = Callable[[float, str], None]
 class Wheel(NamedTuple):
     """A Python package file on PyPI."""
 
-    version: Tuple[int, ...]
+    version: tuple[int, ...]
     name: str
     url: str
     size: int
@@ -62,6 +64,13 @@ def home() -> Path:
 
 def is_installed() -> bool:
     return _runtime_available() and _weights_available()
+
+
+def gpu_available() -> bool:
+    """Whether ONNX Runtime could use a graphics card. Whether that works turns out when loading the network."""
+    return is_installed() and not set(GPU_PROVIDERS).isdisjoint(
+        importlib.import_module("onnxruntime").get_available_providers()
+    )
 
 
 def install(progress: Progress = lambda fraction, message: None, feedback: Optional[QgsFeedback] = None) -> None:
@@ -105,7 +114,10 @@ def unload_network() -> None:
 
 def _load(use_gpu: bool) -> Network:
     if not is_installed():
-        raise GeoreferencingError("The matching model has not been downloaded yet.")
+        raise GeoreferencingError(
+            "The matching model has not been downloaded yet. The panel of the plugin offers to do so, "
+            "and so does the algorithm “Download the matching model” in the Processing toolbox."
+        )
     for name in GRAPHS:  # ONNX Runtime wants them in the same folder as the weights
         shutil.copyfile(GRAPH_DIR / name, _model_dir() / name)
     try:
@@ -157,18 +169,21 @@ def _fetch_index(feedback: Optional[QgsFeedback]) -> dict:
     return json.loads(_download(INDEX_URL, feedback=feedback, accept="application/vnd.pypi.simple.v1+json"))
 
 
-def choose_wheel(index: dict, python: str = "cp{}{}".format(*sys.version_info),
-                 runs_here: Optional[Callable[[str], bool]] = None) -> Wheel:
+def choose_wheel(
+    index: dict, python: str = "cp{}{}".format(*sys.version_info), runs_here: Optional[Callable[[str], bool]] = None
+) -> Wheel:
     """The newest release in a PyPI index that works with this Python version and system."""
     runs_here = runs_here or _platform_tag_matches
-    wheels: List[Wheel] = []
+    wheels: list[Wheel] = []
     for file in index["files"]:
         match = re.fullmatch(r"[^-]+-([\d.]+)-(\w+)-(\w+)-([\w.]+)\.whl", file["filename"])
         if match and not file.get("yanked") and match[2] == match[3] == python and runs_here(match[4]):
             version = tuple(int(part) for part in match[1].split("."))
             wheels.append(Wheel(version, file["filename"], file["url"], file["size"], file["hashes"]["sha256"]))
     if not wheels:
-        raise GeoreferencingError(f"There is no {PACKAGE} for Python {platform.python_version()} on {platform.platform()}.")
+        raise GeoreferencingError(
+            f"There is no {PACKAGE} for Python {platform.python_version()} on {platform.platform()}."
+        )
     return max(wheels)
 
 
@@ -178,20 +193,29 @@ def _platform_tag_matches(tag: str) -> bool:
         return tag == re.sub(r"\W", "_", sysconfig.get_platform())
     if sys.platform == "darwin":
         match = re.fullmatch(r"macosx_(\d+)_(\d+)_(\w+)", tag)
-        return (match is not None and _version(match[1], match[2]) <= _version(*platform.mac_ver()[0].split(".")[:2])
-                and match[3] in (platform.machine(), "universal2"))
+        return (
+            match is not None
+            and _version(match[1], match[2]) <= _version(*platform.mac_ver()[0].split(".")[:2])
+            and match[3] in (platform.machine(), "universal2")
+        )
     libc, libc_version = platform.libc_ver()
     return libc == "glibc" and any(
         match[3] == platform.machine() and _version(match[1], match[2]) <= _version(*libc_version.split(".")[:2])
-        for match in re.finditer(r"manylinux_(\d+)_(\d+)_(\w+)", tag.replace(".", " ")))
+        for match in re.finditer(r"manylinux_(\d+)_(\d+)_(\w+)", tag.replace(".", " "))
+    )
 
 
-def _version(*parts: str) -> Tuple[int, ...]:
+def _version(*parts: str) -> tuple[int, ...]:
     return tuple(int(part) for part in parts)
 
 
-def _download(url: str, sha256: Optional[str] = None, progress: Callable[[int], None] = lambda received: None,
-              feedback: Optional[QgsFeedback] = None, accept: str = "*/*") -> bytes:
+def _download(
+    url: str,
+    sha256: Optional[str] = None,
+    progress: Callable[[int], None] = lambda received: None,
+    feedback: Optional[QgsFeedback] = None,
+    accept: str = "*/*",
+) -> bytes:
     request = QNetworkRequest(QUrl(url))
     request.setRawHeader(b"Accept", accept.encode())
     downloader = QgsBlockingNetworkRequest()

@@ -1,6 +1,6 @@
 """Separating good matches from bad ones and choosing a transformation (NumPy only)."""
 
-from typing import Optional, Tuple
+from typing import Optional
 
 import numpy as np
 
@@ -20,8 +20,14 @@ def block_weights(points: np.ndarray, size: np.ndarray) -> np.ndarray:
     return 1.0 / np.bincount(block, minlength=BLOCKS * BLOCKS)[block]
 
 
-def find_similarity(src: np.ndarray, dst: np.ndarray, tolerance: float, weights: np.ndarray,
-                    scale_range: Tuple[float, float], trials: int = 1500) -> Tuple[Optional[Transform], float]:
+def find_similarity(
+    src: np.ndarray,
+    dst: np.ndarray,
+    tolerance: float,
+    weights: np.ndarray,
+    scale_range: tuple[float, float],
+    trials: int = 1500,
+) -> tuple[Optional[Transform], float]:
     """The similarity transformation most matches agree on (RANSAC), and the sum of their weights."""
     if len(src) < 3:
         return None, 0.0
@@ -47,8 +53,9 @@ def find_similarity(src: np.ndarray, dst: np.ndarray, tolerance: float, weights:
     return transform, float(weights[mask].sum())
 
 
-def fit_robust(kind: str, src: np.ndarray, dst: np.ndarray, tolerance: float,
-               start: Transform, rounds: int = 8) -> Tuple[Transform, np.ndarray]:
+def fit_robust(
+    kind: str, src: np.ndarray, dst: np.ndarray, tolerance: float, start: Transform, rounds: int = 8
+) -> tuple[Transform, np.ndarray]:
     """Fit a transformation, dropping matches further off than `tolerance` or than is typical."""
     fitter = TRANSFORMS[kind]
     transform = start
@@ -67,28 +74,30 @@ def fit_robust(kind: str, src: np.ndarray, dst: np.ndarray, tolerance: float,
     return transform, mask
 
 
-def held_out_error(kind: str, src: np.ndarray, dst: np.ndarray, weights: np.ndarray, folds: int = 5) -> float:
-    """Root mean square distance from the transformation to matches that were left out of the fit."""
-    fitter = TRANSFORMS[kind]
-    fold = np.random.default_rng(0).permutation(len(src)) % folds
-    if (fold != 0).sum() < 1.5 * fitter.min_points:
-        return np.inf
+def held_out_error(kind: str, src: np.ndarray, dst: np.ndarray, size: np.ndarray) -> float:
+    """Root mean square distance from the transformation to matches that were left out of the fit.
+
+    Whole parts of the image are left out at a time. This shows how well a transformation
+    bridges gaps between matches, rather than how closely it follows single ones.
+    """
+    column, row = np.clip(src / size * 5, 0, 4).astype(int).T
+    fold = (column + 2 * row) % 5  # one part from each row and column, a knight's move apart
     squared = np.zeros(len(src))
-    for f in range(folds):
-        test = fold == f
-        squared[test] = fitter(src[~test], dst[~test]).residuals(src[test], dst[test]) ** 2
-    return float(np.sqrt(np.average(squared, weights=weights)))
+    for test in (fold == f for f in range(5)):
+        if (~test).sum() < 1.5 * TRANSFORMS[kind].min_points:
+            return np.inf
+        squared[test] = TRANSFORMS[kind](src[~test], dst[~test]).residuals(src[test], dst[test]) ** 2
+    return float(np.sqrt(np.average(squared, weights=block_weights(src, size))))
 
 
 def best_kind(src: np.ndarray, dst: np.ndarray, size: np.ndarray, gain: float = 0.05) -> str:
     """The simplest kind of transformation that no more flexible one beats by more than `gain`."""
-    weights = block_weights(src, size)
     kinds = list(TRANSFORMS)
-    if weights.sum() < 0.4 * BLOCKS ** 2 or (np.ptp(src, axis=0) / size).min() < 0.7:
+    if block_weights(src, size).sum() < 0.4 * BLOCKS**2 or (np.ptp(src, axis=0) / size).min() < 0.7:
         kinds = ["similarity", "affine"]  # anything else would run wild where there are no matches
     best, best_error = kinds[0], np.inf
     for kind in kinds:
-        error = held_out_error(kind, src, dst, weights)
+        error = held_out_error(kind, src, dst, size)
         if error < best_error * (1 - gain):
             best, best_error = kind, error
     return best

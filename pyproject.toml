@@ -1,0 +1,12 @@
+# Settings of development tools. The plugin itself is neither built nor installed with pip.
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"  # QGIS 3.22 comes with Python 3.9
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF"]
+isort.split-on-trailing-comma = false
+
+[tool.ruff.format]
+skip-magic-trailing-comma = true

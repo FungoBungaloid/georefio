@@ -1,15 +1,7 @@
-"""
-Magic Georeferencer - AI-powered automatic image georeferencing for QGIS
+"""Magic Georeferencer: a QGIS plugin that georeferences images by matching them with maps."""
 
-This plugin uses the MatchAnything deep learning model to automatically
-georeference ungeoreferenced images by matching them against basemap data.
-"""
 
-def classFactory(iface):
-    """Load MagicGeoreferencer class from file magic_georeferencer.
+def classFactory(iface):  # the name QGIS looks for
+    from .plugin import Plugin
 
-    Args:
-        iface: A QGIS interface instance.
-    """
-    from .magic_georeferencer import MagicGeoreferencer
-    return MagicGeoreferencer(iface)
+    return Plugin(iface)

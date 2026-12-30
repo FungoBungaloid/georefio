@@ -6,7 +6,7 @@ to QGIS and all its plugins. The functions here work with both and always raise 
 
 import os
 from pathlib import Path
-from typing import Callable, Tuple
+from typing import Callable
 
 import numpy as np
 from osgeo import gdal
@@ -14,14 +14,11 @@ from osgeo import gdal
 from .transforms import Transform
 
 RESAMPLING = ("cubic", "bilinear", "lanczos", "nearest")
-COMPRESSION = {
-    "lossless": ("COMPRESS=DEFLATE", "PREDICTOR=YES"),
-    "jpeg": ("COMPRESS=JPEG", "QUALITY=90"),
-}
+COMPRESSION = {"lossless": ("COMPRESS=DEFLATE", "PREDICTOR=YES"), "jpeg": ("COMPRESS=JPEG", "QUALITY=90")}
 GRID = 20  # control points along each side of the image, see write_georeferenced
 
 
-def image_size(path: Path) -> Tuple[int, int]:
+def image_size(path: Path) -> tuple[int, int]:
     """Width and height in pixels."""
     dataset = open_raster(path)
     return dataset.RasterXSize, dataset.RasterYSize
@@ -37,9 +34,19 @@ def read_image(path: Path, max_size: int) -> np.ndarray:
     source.SetProjection("")
     source.SetGeoTransform((0, 1, 0, 0, 0, -1))  # ignore georeferencing the image may already have
     scale = min(1.0, max_size / max(width, height))
-    small = _check(gdal.Warp(
-        "", source, format="MEM", width=max(1, round(width * scale)), height=max(1, round(height * scale)),
-        outputBounds=(0, -height, width, 0), resampleAlg="average", dstAlpha=not _has_alpha(source), multithread=True))
+    small = _check(
+        gdal.Warp(
+            "",
+            source,
+            format="MEM",
+            width=max(1, round(width * scale)),
+            height=max(1, round(height * scale)),
+            outputBounds=(0, -height, width, 0),
+            resampleAlg="average",
+            dstAlpha=not _has_alpha(source),
+            multithread=True,
+        )
+    )
     *colors, opacity = small.ReadAsArray()
     colors, opaque = np.stack(colors[:3] if len(colors) >= 3 else colors[:1] * 3, axis=2), opacity > 0
     if colors.dtype != np.uint8:
@@ -49,34 +56,56 @@ def read_image(path: Path, max_size: int) -> np.ndarray:
     return np.dstack([colors, opaque.astype(np.uint8) * 255])
 
 
-def write_georeferenced(source: Path, target: Path, transform: Transform, crs_wkt: str, resampling: str = "cubic",
-                        compression: str = "lossless", progress: Callable[[float], None] = lambda fraction: None) -> None:
+def write_georeferenced(
+    source: Path,
+    target: Path,
+    transform: Transform,
+    crs_wkt: str,
+    resampling: str = "cubic",
+    compression: str = "lossless",
+    progress: Callable[[float], None] = lambda fraction: None,
+) -> None:
     """Write `source`, warped with `transform`, as a cloud optimized GeoTIFF with transparent surroundings."""
     image = _with_plain_colors(open_raster(source))
-    placed = _check(gdal.Translate("", image, format="VRT", outputSRS=crs_wkt,
-                                   GCPs=_control_grid(transform, image.RasterXSize, image.RasterYSize)))
+    placed = _check(
+        gdal.Translate(
+            "",
+            image,
+            format="VRT",
+            outputSRS=crs_wkt,
+            GCPs=_control_grid(transform, image.RasterXSize, image.RasterYSize),
+        )
+    )
     stopped = []
 
     def callback(fraction, _message, _data):
         try:
             progress(fraction)
-        except Exception as error:  # must not pass through GDAL
+        except BaseException as error:  # must not pass through GDAL
             stopped.append(error)
         return not stopped
 
     partial = target.with_name(target.stem + ".part.tif")
     order = {"similarity": 1, "affine": 1}.get(transform.kind)
     try:
-        written = gdal.Warp(str(partial), placed, format="COG", resampleAlg=resampling, dstAlpha=not _has_alpha(placed),
-                            multithread=True, warpMemoryLimit=512, callback=callback,
-                            creationOptions=[*COMPRESSION[compression], "BIGTIFF=IF_SAFER", "NUM_THREADS=ALL_CPUS"],
-                            **({"polynomialOrder": order} if order else {"tps": True}))
+        written = gdal.Warp(
+            str(partial),
+            placed,
+            format="COG",
+            resampleAlg=resampling,
+            dstAlpha=not _has_alpha(placed),
+            multithread=True,
+            warpMemoryLimit=512,
+            callback=callback,
+            creationOptions=[*COMPRESSION[compression], "BIGTIFF=IF_SAFER", "NUM_THREADS=ALL_CPUS"],
+            **({"polynomialOrder": order} if order else {"tps": True}),
+        )
         _check(written)
         written = None  # closes the file
         os.replace(partial, target)
     except RuntimeError:
         if stopped:
-            raise stopped[0]
+            raise stopped[0] from None
         raise
     finally:
         partial.unlink(missing_ok=True)
@@ -91,7 +120,9 @@ def _control_grid(transform: Transform, width: int, height: int) -> list:
     """
     columns, rows = np.meshgrid(np.linspace(0, width, GRID), np.linspace(0, height, GRID))
     pixels = np.column_stack([columns.ravel(), rows.ravel()])
-    return [gdal.GCP(x, y, 0, column, row) for (x, y), (column, row) in zip(transform(pixels).tolist(), pixels.tolist())]
+    return [
+        gdal.GCP(x, y, 0, column, row) for (x, y), (column, row) in zip(transform(pixels).tolist(), pixels.tolist())
+    ]
 
 
 def open_raster(path: Path) -> gdal.Dataset:
@@ -110,7 +141,9 @@ def _with_plain_colors(dataset: gdal.Dataset) -> gdal.Dataset:
     colors = np.array([palette.GetColorEntry(i) for i in range(palette.GetCount())])
     gray = (colors[:, :3] == colors[:, :1]).all()
     transparent = (colors[:, 3] < 255).any()
-    return _check(gdal.Translate("", dataset, format="VRT", rgbExpand="rgba" if transparent else "gray" if gray else "rgb"))
+    return _check(
+        gdal.Translate("", dataset, format="VRT", rgbExpand="rgba" if transparent else "gray" if gray else "rgb")
+    )
 
 
 def _check(dataset: gdal.Dataset) -> gdal.Dataset:

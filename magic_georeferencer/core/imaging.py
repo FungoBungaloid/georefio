@@ -1,7 +1,5 @@
 """Resampling images that are held in memory (NumPy only)."""
 
-from typing import Tuple
-
 import numpy as np
 
 BACKGROUND = 127  # neutral grey where a resampled image has no content
@@ -32,7 +30,7 @@ class Pyramid:
         """
         scale = np.sqrt(abs(np.linalg.det(matrix[:, :2])))
         index = int(np.clip(np.round(np.log2(max(scale, 1e-9))), 0, len(self._levels) - 1))
-        level, shrink = self._levels[index], 2.0 ** index
+        level, shrink = self._levels[index], 2.0**index
         columns, rows = np.arange(width) + 0.5, np.arange(height)[:, None] + 0.5
         x, y = ((matrix[axis, 0] * columns + matrix[axis, 1] * rows + matrix[axis, 2]) for axis in (0, 1))
         inside = (x >= 0) & (x < self.width) & (y >= 0) & (y < self.height)

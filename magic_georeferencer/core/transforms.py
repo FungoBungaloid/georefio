@@ -4,9 +4,6 @@ Pixel rows count downwards and map coordinates upwards, so every sensible
 transformation contains a flip. ``Similarity`` builds it in; the others learn it.
 """
 
-import math
-from typing import Callable, Dict, Optional, Tuple
-
 import numpy as np
 
 
@@ -63,7 +60,9 @@ class Polynomial(Transform):
 
     def _basis(self, points):
         x, y = points.T
-        return np.stack([x ** (degree - j) * y ** j for degree in range(self.order + 1) for j in range(degree + 1)], axis=1)
+        return np.stack(
+            [x ** (degree - j) * y**j for degree in range(self.order + 1) for j in range(degree + 1)], axis=1
+        )
 
     def _fit(self, src, dst):
         self._coefficients = np.linalg.lstsq(self._basis(src), dst, rcond=None)[0]
@@ -94,8 +93,10 @@ class Projective(Transform):
         one, zero = np.ones_like(x), np.zeros_like(x)
         weight = np.ones_like(x)
         for _ in range(3):  # reweighting turns the algebraic error into a distance on the map
-            rows = [np.stack([x, y, one, zero, zero, zero, -x * dst[:, 0], -y * dst[:, 0]], axis=1),
-                    np.stack([zero, zero, zero, x, y, one, -x * dst[:, 1], -y * dst[:, 1]], axis=1)]
+            rows = [
+                np.stack([x, y, one, zero, zero, zero, -x * dst[:, 0], -y * dst[:, 0]], axis=1),
+                np.stack([zero, zero, zero, x, y, one, -x * dst[:, 1], -y * dst[:, 1]], axis=1),
+            ]
             matrix = np.concatenate([r * weight[:, None] for r in rows])
             target = np.concatenate([dst[:, 0] * weight, dst[:, 1] * weight])
             h = np.linalg.lstsq(matrix, target, rcond=None)[0]
@@ -122,7 +123,9 @@ class ThinPlateSpline(Transform):
         self._affine = np.linalg.lstsq(_with_ones(src), dst, rcond=None)[0]
         residual = dst - _with_ones(src) @ self._affine
         cell_size = np.ptp(src, axis=0).max() / self.GRID + 1e-12
-        cells = np.unique(np.floor((src - src.min(axis=0)) / cell_size).astype(int), axis=0, return_inverse=True)[1].ravel()
+        cells = np.unique(np.floor((src - src.min(axis=0)) / cell_size).astype(int), axis=0, return_inverse=True)[
+            1
+        ].ravel()
         groups = [np.flatnonzero(cells == c) for c in range(cells.max() + 1)]
         self._nodes = np.array([src[g].mean(axis=0) for g in groups])
         values = np.array([np.median(residual[g], axis=0) for g in groups])
@@ -139,12 +142,12 @@ class ThinPlateSpline(Transform):
         return _with_ones(points) @ self._affine + bend
 
 
-TRANSFORMS: Dict[str, type] = {
+TRANSFORMS: dict[str, type] = {
     t.kind: t for t in (Similarity, Affine, Projective, Polynomial2, Polynomial3, ThinPlateSpline)
 }
 
 
-def _centre_and_size(points: np.ndarray) -> Tuple[np.ndarray, float]:
+def _centre_and_size(points: np.ndarray) -> tuple[np.ndarray, float]:
     centre = points.mean(axis=0)
     return centre, max(float(np.abs(points - centre).max()), 1e-12)
 

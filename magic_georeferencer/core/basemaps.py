@@ -1,12 +1,14 @@
 """The maps that images are matched with, rendered by QGIS."""
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Sequence
+from typing import NamedTuple, Optional
 
 import numpy as np
 from qgis.core import (
     QgsCoordinateReferenceSystem,
+    QgsCoordinateTransformContext,
     QgsDataSourceUri,
     QgsMapLayer,
     QgsMapRendererCustomPainterJob,
@@ -42,21 +44,21 @@ class TileSource(NamedTuple):
         layer.setAttribution(self.attribution)
         return layer
 
-    def basemap(self) -> "Basemap":
-        return Basemap(self.name, [self.layer()], self.kind)
+    def basemap(self, transform_context: Optional[QgsCoordinateTransformContext] = None) -> "Basemap":
+        return Basemap(self.name, [self.layer()], self.kind, transform_context)
 
 
-def tile_sources() -> Dict[str, TileSource]:
+def tile_sources() -> dict[str, TileSource]:
     entries = json.loads(TILE_SOURCES.read_text(encoding="utf-8"))
     return {key: TileSource(**entry) for key, entry in entries.items()}
 
 
-def automatic_basemaps() -> List["Basemap"]:
-    """The first map and the first imagery, for images that may be either."""
-    first: Dict[str, TileSource] = {}
+def automatic_sources() -> list[TileSource]:
+    """The first map and the first imagery: one of them suits most images."""
+    first: dict[str, TileSource] = {}
     for source in tile_sources().values():
         first.setdefault(source.kind, source)
-    return [source.basemap() for source in first.values()]
+    return list(first.values())
 
 
 def matching_crs() -> QgsCoordinateReferenceSystem:
@@ -70,10 +72,17 @@ class Basemap:
     Create it in the main thread; after that, use it in one other thread only.
     """
 
-    def __init__(self, name: str, layers: Sequence[QgsMapLayer], kind: Optional[str] = None):
+    def __init__(
+        self,
+        name: str,
+        layers: Sequence[QgsMapLayer],
+        kind: Optional[str] = None,
+        transform_context: Optional[QgsCoordinateTransformContext] = None,
+    ):
+        """The transform context is that of the current project if none is given."""
         self.name, self.kind = name, kind
-        self._transform_context = QgsProject.instance().transformContext()
-        self._layers: List[QgsMapLayer] = [layer.clone() for layer in layers]
+        self.transform_context = transform_context or QgsProject.instance().transformContext()
+        self._layers: list[QgsMapLayer] = [layer.clone() for layer in layers]
         for layer in self._layers:
             layer.moveToThread(None)  # free to be taken over by the rendering thread
 
@@ -83,7 +92,7 @@ class Basemap:
             if layer.thread() is None:
                 layer.moveToThread(QThread.currentThread())
         settings = QgsMapSettings()
-        settings.setTransformContext(self._transform_context)
+        settings.setTransformContext(self.transform_context)
         settings.setDestinationCrs(matching_crs())
         settings.setLayers(self._layers)
         settings.setExtent(QgsRectangle(*window.bounds))
@@ -95,8 +104,10 @@ class Basemap:
         painter.end()
         pixels = image_to_array(image)
         if np.ptp(pixels[..., :3], axis=(0, 1)).max() < 8:
-            raise GeoreferencingError(f"{self.name} is empty here. Is there an internet connection, "
-                               "and does the map cover this place?")
+            raise GeoreferencingError(
+                f"The reference map ({self.name}) is empty here. Does it cover this place? "
+                "Online maps also need an internet connection."
+            )
         return pixels
 
 
