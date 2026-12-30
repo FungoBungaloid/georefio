@@ -24,6 +24,7 @@ from .aligner import Window
 from .errors import GeoreferencingError
 
 TILE_SOURCES = Path(__file__).parent.parent / "config" / "tile_sources.json"
+DPI = 96  # tiles are made for this resolution
 
 
 class TileSource(NamedTuple):
@@ -40,6 +41,7 @@ class TileSource(NamedTuple):
         uri = QgsDataSourceUri()
         for key, value in ("type", "xyz"), ("url", self.url), ("zmin", "0"), ("zmax", str(self.max_zoom)):
             uri.setParam(key, value)
+        uri.setParam("tilePixelRatio", "1")  # tiles have DPI
         layer = QgsRasterLayer(bytes(uri.encodedUri()).decode(), self.name, "wms")
         metadata = layer.metadata()
         metadata.setRights([self.attribution])  # what the expression map_credits() shows
@@ -86,7 +88,14 @@ class Basemap:
         self.transform_context = transform_context or QgsProject.instance().transformContext()
         self._layers: list[QgsMapLayer] = [layer.clone() for layer in layers]
         for layer in self._layers:
+            if _is_tiled(layer) and "tilePixelRatio" not in layer.source():
+                layer.setDataSource(f"{layer.source()}&tilePixelRatio=1", layer.name(), "wms")
             layer.moveToThread(None)  # free to be taken over by the rendering thread
+        # QGIS moves the pixels of raster layers around by up to one pixel, depending on the version. So draw
+        # them four times as large and scale the result down. That's not for servers that draw maps on demand.
+        rasters = [layer for layer in self._layers if isinstance(layer, QgsRasterLayer)]
+        exact = not rasters or any(layer.providerType() != "gdal" and not _is_tiled(layer) for layer in rasters)
+        self._oversampling = 1 if exact else 4
 
     def render(self, window: Window) -> np.ndarray:
         """Draw part of the map as uint8 [height, width, 4]."""
@@ -98,19 +107,32 @@ class Basemap:
         settings.setDestinationCrs(matching_crs())
         settings.setLayers(self._layers)
         settings.setExtent(QgsRectangle(*window.bounds))
-        settings.setOutputSize(QSize(window.width, window.height))
-        image = QImage(window.width, window.height, QImage.Format.Format_ARGB32_Premultiplied)
+        settings.setOutputSize(QSize(window.width, window.height) * self._oversampling)
+        settings.setOutputDpi(DPI * self._oversampling)  # so that the size of labels stays the same
+        image = QImage(settings.outputSize(), QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(Qt.GlobalColor.white)
         painter = QPainter(image)
         QgsMapRendererCustomPainterJob(settings, painter).renderSynchronously()
         painter.end()
-        pixels = image_to_array(image)
+        pixels = image_to_array(
+            image.scaled(
+                window.width,
+                window.height,
+                Qt.AspectRatioMode.IgnoreAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
         if np.ptp(pixels[..., :3], axis=(0, 1)).max() < 8:
             raise GeoreferencingError(
                 f"The reference map ({self.name}) is empty here. Does it cover this place? "
                 "Online maps also need an internet connection."
             )
         return pixels
+
+
+def _is_tiled(layer: QgsMapLayer) -> bool:
+    """Whether a layer consists of tiles like those of online maps."""
+    return layer.providerType() == "wms" and any(kind in layer.source() for kind in ("type=xyz", "type=mbtiles"))
 
 
 def image_to_array(image: QImage) -> np.ndarray:
