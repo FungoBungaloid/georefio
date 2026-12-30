@@ -188,7 +188,10 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
                 self.DEVIATION: solution.error * solution.pixel_size,
             }
 
-        return _run(work, feedback)
+        try:
+            return _run(work, feedback)
+        finally:
+            self._basemaps.clear()  # or files would stay open if this fails, see _run
 
     def _locate(self, parameters, context, options: Options) -> Location:
         extent = self.parameterAsExtent(parameters, self.EXTENT, context, matching_crs())
@@ -251,4 +254,7 @@ def _run(work: Callable[[Callable[..., None]], dict], feedback: QgsProcessingFee
     except Cancelled:
         return {}
     except Exception as error:
-        raise QgsProcessingException(explain(error)) from error
+        problem = explain(error)
+    # QGIS never releases this exception, nor anything that is known where it is raised. So don't raise it
+    # further up, where the original error is known and with it all the images and matches.
+    raise QgsProcessingException(problem)

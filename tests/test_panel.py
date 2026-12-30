@@ -1,0 +1,234 @@
+"""The panel, from choosing an image to correcting its result."""
+
+import threading
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import numpy as np
+import pytest
+import town
+from qgis.core import QgsProject, QgsRectangle
+from qgis.PyQt.QtCore import QMimeData, Qt, QUrl
+from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
+from ui import choose, follow, press, text_of
+
+from magic_georeferencer.core import runtime
+from magic_georeferencer.core.aligner import View
+from magic_georeferencer.core.errors import GeoreferencingError
+from magic_georeferencer.core.locations import Location
+from magic_georeferencer.core.transforms import TRANSFORMS
+from magic_georeferencer.ui.panel import Panel, VisionDialog
+
+MIDDLE = town.LEFT + town.SIZE / 2, town.TOP - town.SIZE / 2
+
+
+@pytest.fixture
+def panel(iface, known_answer, wait):
+    panel = Panel(iface, MagicMock())
+    iface.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, panel)
+    wait(panel.isVisible)
+    yield panel
+    panel.unload()
+
+
+def layers(name: str) -> list:
+    return QgsProject.instance().mapLayersByName(name)
+
+
+def is_shown(layer) -> bool:
+    return QgsProject.instance().layerTreeRoot().findLayer(layer.id()).itemVisibilityChecked()
+
+
+@pytest.fixture
+def positioned(panel, iface, map_layer, plan, wait):
+    """The panel with the plan above the map."""
+    panel.open(plan)
+    wait(lambda: "Georeference" in text_of(panel).splitlines())
+    x, y = MIDDLE
+    iface.mapCanvas().setExtent(QgsRectangle(x - 1200, y - 1200, x + 1200, y + 1200))
+    choose(panel, "Visible layers of the map")
+    return panel
+
+
+def test_from_an_image_to_its_result(positioned, plan, wait):
+    press(positioned, "Georeference")
+    wait(lambda: "Done." in text_of(positioned))
+    assert "of the image matches the visible layers" in text_of(positioned)
+    (result,) = layers("old plan_georef")
+    assert result.extent().center().x() == pytest.approx(MIDDLE[0], abs=5)
+    assert result.crs() == QgsProject.instance().crs()
+    assert Path(result.source()) == plan.with_name("old plan_georef.tif")
+
+
+def test_other_options_change_the_result_without_matching_again(positioned, monkeypatch, wait):
+    press(positioned, "Georeference")
+    wait(lambda: "Similarity" in text_of(positioned))
+    monkeypatch.setattr("magic_georeferencer.ui.panel.match_image", None)
+    positioned._options.setCollapsed(False)
+    choose(positioned, TRANSFORMS["affine"].label)
+    wait(lambda: "Transformation: Affine" in text_of(positioned))
+    assert len(layers("old plan_georef")) == 1
+
+
+def test_looking_at_the_matches(positioned, wait):
+    press(positioned, "Georeference")
+    wait(lambda: "Done." in text_of(positioned))
+    press(positioned, "Show matches")
+    (matches,) = layers("Matches of old plan.jpg")
+    assert matches.featureCount() == 400
+    press(positioned, "Show matches")
+    assert not layers("Matches of old plan.jpg")
+
+
+def test_positioning_again(positioned, monkeypatch, wait):
+    press(positioned, "Georeference")
+    wait(lambda: "Done." in text_of(positioned))
+    press(positioned, "Show matches")
+    press(positioned, "Position again")
+    assert not layers("Matches of old plan.jpg")
+    assert not is_shown(layers("old plan_georef")[0])  # it would cover the map
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
+    press(positioned, "Georeference")
+    wait(lambda: "Done." in text_of(positioned))
+    (result,) = layers("old plan_georef")
+    assert is_shown(result)
+
+
+def test_control_points_get_the_name_that_the_georeferencer_looks_for(positioned, plan, monkeypatch, wait):
+    press(positioned, "Georeference")
+    wait(lambda: "Done." in text_of(positioned))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda parent, title, name, kinds: (name, kinds))
+    press(positioned, "Save control points…")
+    assert plan.with_name("old plan.jpg.points").exists()
+
+
+def test_files_are_not_replaced_without_asking(positioned, plan, monkeypatch):
+    target = plan.with_name("old plan_georef.tif")
+    target.write_text("precious")
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.No)
+    press(positioned, "Georeference")
+    assert target.read_text() == "precious"
+
+    positioned._target.setFilePath(str(plan))
+    press(positioned, "Georeference")
+    assert "the image itself is never changed" in text_of(positioned)
+
+
+def test_nothing_found(positioned, monkeypatch, wait):
+    def match_image(*_):
+        raise GeoreferencingError("The image and the map don't match.")
+
+    monkeypatch.setattr("magic_georeferencer.ui.panel.match_image", match_image)
+    press(positioned, "Georeference")
+    wait(lambda: "⚠ The image and the map don't match." in text_of(positioned))
+    press(positioned, "Georeference")  # may try again
+
+
+def test_cancelling(positioned, monkeypatch, wait):
+    started = threading.Event()
+
+    def match_image(image, location, basemaps, network, progress):
+        started.set()
+        while True:
+            progress(0.1, "Searching")
+
+    monkeypatch.setattr("magic_georeferencer.ui.panel.match_image", match_image)
+    press(positioned, "Georeference")
+    wait(started.is_set)
+    press(positioned, "Cancel")
+    wait(lambda: "Cancel" not in text_of(positioned))
+    assert "⚠" not in text_of(positioned)
+    press(positioned, "Georeference")
+
+
+# --- finding the place ---
+
+
+def test_empty_map(panel, plan, wait):
+    panel.open(plan)
+    wait(lambda: "The map is empty" in text_of(panel))
+    follow(panel, "add-map")
+    assert layers("OpenStreetMap")
+    wait(lambda: "Move and zoom the map" in text_of(panel))
+
+
+def test_images_with_a_known_position(panel, iface, map_layer, tmp_path, wait):
+    left, top = MIDDLE
+    image = town.save(np.zeros((100, 200, 3), np.uint8), tmp_path / "a.tif", (left, 5, 0, top, 0, -5))
+    panel.open(image)
+    wait(lambda: "The position is known: georeferencing in the file" in text_of(panel))
+    follow(panel, "go")
+    wait(
+        lambda: (
+            iface.mapCanvas().extent().contains(QgsRectangle(MIDDLE[0], MIDDLE[1] - 500, MIDDLE[0] + 1000, MIDDLE[1]))
+        )
+    )
+    assert panel._overlay.view() == pytest.approx(View(MIDDLE[0] + 500, MIDDLE[1] - 250, 1000, 500), abs=1)
+
+
+def test_asking_a_vision_model(positioned, iface, monkeypatch, wait):
+    location = Location(View(*MIDDLE, 700, 500, rotation=90, centred=False), "some-model: It says “Town”.")
+    monkeypatch.setattr(VisionDialog, "ask", lambda *_: MagicMock(model="some-model", locate=lambda *_: location))
+    follow(positioned, "ask")
+    wait(lambda: "It says “Town”." in text_of(positioned))
+    assert iface.mapCanvas().extent().center().x() == pytest.approx(MIDDLE[0])
+    assert positioned._overlay.view().rotation == pytest.approx(90)
+
+
+@pytest.mark.parametrize("canvas_rotation", [0, 30])
+def test_turning_the_image(positioned, iface, canvas_rotation):
+    iface.mapCanvas().setRotation(canvas_rotation)
+    before = positioned._overlay.view()
+    assert before.rotation == pytest.approx(-canvas_rotation)
+    press(positioned, "↻")
+    after = positioned._overlay.view()
+    assert after.rotation == pytest.approx(90 - canvas_rotation)
+    assert (after.x, after.y) == pytest.approx((before.x, before.y))
+    assert after.width / after.height == pytest.approx(before.width / before.height)
+
+
+# --- the rest ---
+
+
+def test_download_comes_first(panel, monkeypatch, wait):
+    installed = False
+    monkeypatch.setattr(runtime, "is_installed", lambda: installed)
+    panel._refresh()
+    assert "One download before you start" in text_of(panel)
+    assert "Georeference" not in text_of(panel).splitlines()
+
+    def fail(progress, feedback):
+        raise GeoreferencingError("Download failed: no connection")
+
+    monkeypatch.setattr(runtime, "install", fail)
+    press(panel, "Download")
+    wait(lambda: "⚠ Download failed: no connection" in text_of(panel))
+
+    def install(progress, feedback):
+        nonlocal installed
+        progress(1, "Downloading")
+        installed = True
+
+    monkeypatch.setattr(runtime, "install", install)
+    press(panel, "Download")
+    wait(lambda: "One download" not in text_of(panel))
+
+
+def test_unreadable_image(panel, tmp_path, wait):
+    broken = tmp_path / "broken.jpg"
+    broken.write_text("not an image")
+    panel.open(broken)
+    wait(lambda: "⚠" in text_of(panel) and "broken.jpg" in text_of(panel))
+
+
+def test_dropping_files(panel, plan, tmp_path, wait):
+    def drop(*files):
+        data = QMimeData()
+        data.setUrls([QUrl.fromLocalFile(str(file)) for file in files])
+        panel.dropEvent(MagicMock(mimeData=lambda: data))
+
+    drop(plan)
+    assert panel._file.filePath() == str(plan)
+    drop(plan, tmp_path)
+    panel._open_batch.assert_called_once_with([plan, tmp_path])

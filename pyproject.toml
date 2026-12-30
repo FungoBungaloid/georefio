@@ -10,3 +10,8 @@ isort.split-on-trailing-comma = false
 
 [tool.ruff.format]
 skip-magic-trailing-comma = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+filterwarnings = ["ignore:Neither .* has been explicitly called:FutureWarning"]  # a global switch of GDAL

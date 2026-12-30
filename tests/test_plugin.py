@@ -1,0 +1,133 @@
+"""How QGIS starts, uses and stops the plugin."""
+
+import configparser
+import json
+from pathlib import Path
+
+import pytest
+import town
+from qgis.core import QgsApplication, QgsProcessingContext, QgsProcessingFeedback, QgsProject, QgsRasterLayer
+
+import magic_georeferencer
+from magic_georeferencer.core.basemaps import automatic_sources, tile_sources
+from magic_georeferencer.core.raster import COMPRESSION, RESAMPLING
+from magic_georeferencer.ui import options
+
+FOLDER = Path(magic_georeferencer.__file__).parent
+
+
+@pytest.fixture
+def plugin(iface, known_answer):
+    plugin = magic_georeferencer.classFactory(iface)
+    plugin.initGui()
+    yield plugin
+    plugin.unload()
+
+
+def algorithm(name: str):
+    return QgsApplication.processingRegistry().algorithmById(f"magic_georeferencer:{name}")
+
+
+def test_menu(plugin, iface):
+    for call in iface.addPluginToRasterMenu.call_args_list:
+        call[0][1].trigger()
+    assert plugin._panel.isVisible()
+    assert plugin._batch.isVisible()
+    toolbar_action = iface.addToolBarIcon.call_args[0][0]
+    toolbar_action.trigger()
+    assert not plugin._panel.isVisible()
+
+
+def test_layer_menu(plugin, iface, plan, wait):
+    action = iface.addCustomActionForLayerType.call_args[0][0]
+    iface.activeLayer.return_value = QgsRasterLayer(str(plan), "plan")
+    action.trigger()
+    wait(lambda: plugin._panel._image == plan)
+    iface.activeLayer.return_value = automatic_sources()[0].layer()
+    action.trigger()
+    assert "is not an image file" in str(iface.messageBar().pushWarning.call_args)
+
+
+def test_unloading(iface, known_answer):
+    plugin = magic_georeferencer.classFactory(iface)
+    plugin.initGui()
+    assert algorithm("georeference")
+    plugin._open_batch(())
+    plugin._open_panel()
+    plugin.unload()
+    assert not algorithm("georeference")
+    assert iface.removePluginRasterMenu.call_count == iface.addPluginToRasterMenu.call_count
+    iface.removeToolBarIcon.assert_called_once()
+    iface.removeCustomActionForLayerType.assert_called_once()
+    iface.removeDockWidget.assert_called_once()
+
+
+def test_without_user_interface():
+    plugin = magic_georeferencer.classFactory(None)
+    plugin.initProcessing()
+    assert algorithm("download")
+    plugin.unload()
+    assert not algorithm("download")
+
+
+# --- Processing ---
+
+
+def run(plan, tmp_path, **parameters):
+    outputs = {"IMAGE": str(plan), "OUTPUT": str(tmp_path / "out.tif"), "POINTS": str(tmp_path / "out.points")}
+    context, feedback = QgsProcessingContext(), QgsProcessingFeedback()
+    context.setProject(QgsProject.instance())
+    results, successful = algorithm("georeference").run({**outputs, **parameters}, context, feedback)
+    return results if successful else feedback.textLog()
+
+
+def test_algorithm(plugin, plan, map_layer, tmp_path):
+    extent = f"{town.LEFT},{town.LEFT + 3000},{town.TOP - 3000},{town.TOP} [EPSG:3857]"
+    results = run(plan, tmp_path, EXTENT=extent, LAYERS=[map_layer], CRS="EPSG:2056", TRANSFORMATION="affine")
+    assert QgsRasterLayer(results["OUTPUT"]).crs().authid() == "EPSG:2056"
+    assert Path(results["POINTS"]).exists()
+    assert results["COVERAGE"] > 0.9
+    assert results["DEVIATION"] < 0.1
+
+
+def test_algorithm_takes_the_coordinate_system_of_the_project(plugin, plan, map_layer, tmp_path):
+    positions = tmp_path / "positions.csv"
+    positions.write_text("name,lon,lat\nold plan.jpg,7.45,46.94\n")
+    results = run(plan, tmp_path, POSITIONS=str(positions), LAYERS=[map_layer], POINTS=None)
+    assert QgsRasterLayer(results["OUTPUT"]).crs() == QgsProject.instance().crs()
+
+
+def test_algorithm_needs_a_position(plugin, plan, map_layer, tmp_path):
+    assert "The position of the image is unknown" in run(plan, tmp_path, LAYERS=[map_layer])
+
+
+def test_help(plugin):
+    for name in "georeference", "download":
+        text = algorithm(name).shortHelpString()
+        assert text
+        assert "\n " not in text
+
+
+# --- files that come with the plugin ---
+
+
+def test_metadata():
+    metadata = configparser.ConfigParser()
+    metadata.read(FOLDER / "metadata.txt", encoding="utf-8")
+    general = metadata["general"]
+    for key in "name", "description", "about", "version", "author", "email", "repository", "tracker":
+        assert general[key]
+    assert general["hasProcessingProvider"] == "yes"
+    assert (FOLDER / general["icon"]).is_file()
+
+
+def test_tile_sources():
+    assert {source.kind for source in tile_sources().values()} == {"map", "imagery"}
+    for source in json.loads((FOLDER / "config" / "tile_sources.json").read_text(encoding="utf-8")).values():
+        assert source["url"].startswith("https://")
+        assert source["attribution"]
+
+
+def test_every_option_has_a_label():
+    assert set(options.RESAMPLING) == set(RESAMPLING)
+    assert set(options.COMPRESSION) == set(COMPRESSION)

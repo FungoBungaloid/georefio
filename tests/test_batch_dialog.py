@@ -1,0 +1,146 @@
+"""The window for many images."""
+
+import shutil
+import threading
+from unittest.mock import MagicMock
+
+import pytest
+import town
+from qgis.core import QgsProject, QgsRectangle
+from ui import choose, press, text_of
+
+from magic_georeferencer.core.aligner import View
+from magic_georeferencer.core.batch import REPORT
+from magic_georeferencer.core.locations import Location
+from magic_georeferencer.ui.batch_dialog import POSITION, RESULT, BatchDialog, VisionDialog
+
+MIDDLE = town.LEFT + town.SIZE / 2, town.TOP - town.SIZE / 2
+
+
+@pytest.fixture
+def images(plan):
+    """Two copies of the plan. A table has the position of the first one."""
+    second = plan.with_name("unlisted.jpg")
+    shutil.copy(plan, second)
+    plan.with_name("positions.csv").write_text(f"image,x,y\nold plan,{MIDDLE[0]},{MIDDLE[1]}\n")
+    return [plan, second]
+
+
+@pytest.fixture
+def dialog(iface, known_answer, map_layer, images, wait):
+    dialog = BatchDialog(iface, MagicMock())
+    dialog.show()
+    choose(dialog, "Layer: Town")
+    dialog._index.setFilePath(str(images[0].with_name("positions.csv")))
+    dialog.add([images[0].parent])
+    wait(lambda: rows(dialog, POSITION) == ["Listed in positions.csv", "Unknown"])
+    yield dialog
+    dialog.unload()
+
+
+def rows(dialog, column: int) -> list[str]:
+    return [dialog._table.topLevelItem(i).text(column) for i in range(dialog._table.topLevelItemCount())]
+
+
+def select(dialog, row: int) -> None:
+    dialog._table.clearSelection()
+    dialog._table.topLevelItem(row).setSelected(True)
+
+
+def results() -> list[str]:
+    layers = QgsProject.instance().mapLayers().values()
+    return sorted(layer.name() for layer in layers if layer.name().endswith("_georef"))
+
+
+def test_images_without_a_position_are_left_out(dialog, images, wait):
+    press(dialog, "Georeference")
+    wait(lambda: "1 done, 1 failed" in text_of(dialog))
+    assert "of the image matches Town" in rows(dialog, RESULT)[0]
+    assert rows(dialog, RESULT)[1] == "The position is unknown."
+    assert results() == ["old plan_georef"]
+    folder = images[0].parent / "georeferenced"
+    assert sorted(file.name for file in folder.iterdir()) == [REPORT, "old plan_georef.tif"]
+
+    press(dialog, "Georeference")  # tries only the other one again
+    wait(lambda: "1 failed." in text_of(dialog))
+
+
+def test_searching_the_map_window(dialog, wait):
+    choose(dialog, "Search what the map window shows")
+    press(dialog, "Georeference")
+    wait(lambda: "2 done" in text_of(dialog))
+    assert results() == ["old plan_georef", "unlisted_georef"]
+
+    press(dialog, "Georeference")
+    assert "All images have been georeferenced." in text_of(dialog)
+    dialog._replace.setChecked(True)
+    press(dialog, "Georeference")
+    wait(lambda: "2 done" in text_of(dialog))
+    assert results() == ["old plan_georef", "unlisted_georef"]
+
+
+def test_asking_a_vision_model_only_about_unknown_images(dialog, images, monkeypatch, wait):
+    asked = []
+
+    def locate(image, feedback):
+        asked.append(image)
+        return Location(View(*MIDDLE, 100, 100), "some-model: It says “Town”.")
+
+    ask = MagicMock(return_value=MagicMock(locate=locate))
+    monkeypatch.setattr(VisionDialog, "ask", ask)
+    choose(dialog, "Ask a vision model")
+    press(dialog, "Georeference")
+    wait(lambda: "2 done" in text_of(dialog))
+    assert ask.call_args[0][0] == asked == images[1:]
+    assert rows(dialog, POSITION)[1] == "Some-model: It says “Town”."
+
+    dialog._replace.setChecked(True)
+    press(dialog, "Georeference")  # remembers the answer
+    wait(lambda: "2 done" in text_of(dialog))
+    assert asked == images[1:]
+
+
+def test_cancelling(dialog, monkeypatch, wait):
+    started = threading.Event()
+
+    def match_image(image, location, basemaps, network, progress):
+        started.set()
+        while True:
+            progress(0.1, "Searching")
+
+    monkeypatch.setattr("magic_georeferencer.core.batch.match_image", match_image)
+    press(dialog, "Georeference")
+    wait(started.is_set)
+    dialog.close()  # doesn't stop it
+    assert dialog._jobs.busy
+    dialog.show()
+    press(dialog, "Cancel")
+    wait(lambda: not dialog._jobs.busy)
+    assert rows(dialog, RESULT) == ["", ""]
+
+
+def test_correcting_one_by_hand(dialog, images):
+    select(dialog, 1)
+    press(dialog, "Position by hand…")
+    target = images[0].parent / "georeferenced" / "unlisted_georef.tif"
+    dialog._open_in_panel.assert_called_once_with(images[1], target)
+    assert target.parent.is_dir()
+
+
+def test_showing_images_on_the_map(dialog, iface, wait):
+    iface.mapCanvas().setExtent(QgsRectangle(0, 0, 10, 10))
+    dialog._table.itemDoubleClicked.emit(dialog._table.topLevelItem(0), 0)
+    assert iface.mapCanvas().extent().center().x() == pytest.approx(MIDDLE[0])
+
+
+def test_removing_images(dialog):
+    select(dialog, 0)
+    press(dialog, "Remove")
+    assert rows(dialog, POSITION) == ["Unknown"]
+
+
+def test_useless_list_of_positions(dialog, images, wait):
+    useless = images[0].with_name("useless.csv")
+    useless.write_text("a,b\n1,2\n")
+    dialog._index.setFilePath(str(useless))
+    wait(lambda: "⚠ There are no positions in useless.csv" in text_of(dialog))

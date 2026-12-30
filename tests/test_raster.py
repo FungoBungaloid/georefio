@@ -1,0 +1,144 @@
+"""Reading images of all kinds, and writing georeferenced copies."""
+
+import numpy as np
+import pytest
+import town
+from osgeo import gdal, osr
+
+from magic_georeferencer.core.raster import COMPRESSION, RESAMPLING, image_size, read_image, write_georeferenced
+from magic_georeferencer.core.transforms import TRANSFORMS
+
+WGS84 = osr.SpatialReference()
+WGS84.ImportFromEPSG(3857)
+WKT = WGS84.ExportToWkt()
+
+
+def raster(file, bands, data_type=gdal.GDT_Byte, nodata=None):
+    """Save an array [bands, height, width] as GeoTIFF."""
+    count, height, width = bands.shape
+    dataset = gdal.GetDriverByName("GTiff").Create(str(file), width, height, count, data_type)
+    for i in range(count):
+        dataset.GetRasterBand(i + 1).WriteArray(bands[i])
+        if nodata is not None:
+            dataset.GetRasterBand(i + 1).SetNoDataValue(nodata)
+    return file
+
+
+def test_photo(tmp_path):
+    file = town.save(np.full((30, 40, 3), (200, 100, 50), np.uint8), tmp_path / "photo.png")
+    assert image_size(file) == (40, 30)
+    pixels = read_image(file, 1000)
+    assert pixels.shape == (30, 40, 4)
+    assert (pixels == (200, 100, 50, 255)).all()
+
+
+def test_large_images_are_scaled_down(tmp_path):
+    file = raster(tmp_path / "large.tif", np.tile(np.uint8([[0, 200], [200, 0]]), (1, 300, 400)))
+    pixels = read_image(file, 100)
+    assert pixels.shape == (75, 100, 4)
+    assert abs(pixels[..., :3].mean() - 100) < 2  # averaged, not picked
+
+
+def test_palette(tmp_path):
+    table = gdal.ColorTable()
+    for i, color in enumerate([(255, 0, 0, 255), (0, 0, 255, 255), (0, 0, 0, 0)]):
+        table.SetColorEntry(i, color)
+    dataset = gdal.GetDriverByName("MEM").Create("", 6, 4, 1)
+    dataset.GetRasterBand(1).SetColorTable(table)
+    dataset.GetRasterBand(1).WriteArray(np.uint8([[0, 0, 1, 1, 2, 2]] * 4))
+    gdal.GetDriverByName("PNG").CreateCopy(str(tmp_path / "palette.png"), dataset)
+    pixels = read_image(tmp_path / "palette.png", 1000)
+    assert pixels[0, ::2, :3].tolist()[:2] == [[255, 0, 0], [0, 0, 255]]
+    assert pixels[0, :, 3].tolist() == [255, 255, 255, 255, 0, 0]
+
+
+def test_16_bits_are_stretched_and_missing_data_is_transparent(tmp_path):
+    values = np.linspace(1000, 3000, 2400).reshape(1, 40, 60).astype(np.uint16)
+    values[0, :, :10] = 0
+    pixels = read_image(raster(tmp_path / "deep.tif", values, gdal.GDT_UInt16, nodata=0), 1000)
+    assert (pixels[:, :10, 3] == 0).all()
+    assert (pixels[:, 10:, 3] == 255).all()
+    assert pixels[0, 10, 0] < 5
+    assert pixels[-1, -1, 0] > 250
+
+
+def test_existing_georeferencing_is_ignored(tmp_path):
+    turned = (828000, 0, 2, 5934000, 2, 0)
+    file = town.save(np.arange(1200, dtype=np.uint8).reshape(20, 20, 3), tmp_path / "turned.tif", turned)
+    assert (read_image(file, 1000)[..., :3] == np.arange(1200, dtype=np.uint8).reshape(20, 20, 3)).all()
+
+
+def test_unreadable_files(tmp_path):
+    (tmp_path / "broken.jpg").write_bytes(b"not an image")
+    for name in "broken.jpg", "missing.jpg":
+        with pytest.raises(RuntimeError, match=name.split(".")[0]):
+            read_image(tmp_path / name, 1000)
+
+
+# --- writing ---
+
+SIZE = np.array([400, 300])
+MARKS = np.array([[60, 40], [340, 50], [330, 260], [50, 250], [200, 150]])  # centres of coloured squares
+
+
+@pytest.fixture
+def marked_image(tmp_path):
+    pixels = np.full((*SIZE[::-1], 3), 255, np.uint8)
+    for x, y in MARKS:
+        pixels[y - 6 : y + 6, x - 6 : x + 6] = (0, 0, 255)
+    return town.save(pixels, tmp_path / "marked.png")
+
+
+def place(pixels):
+    """Turned by 20 degrees and slightly bent, 3 m per pixel."""
+    x, y = (pixels - SIZE / 2).T
+    cos, sin = 3 * np.cos(np.radians(20)), 3 * np.sin(np.radians(20))
+    return np.column_stack([828000 + cos * x - sin * y, 5934000 - sin * x - cos * y + (x / 40) ** 2])
+
+
+@pytest.mark.parametrize("kind", TRANSFORMS)
+def test_everything_ends_up_where_it_belongs(kind, marked_image, tmp_path):
+    grid = np.stack(np.meshgrid(*(np.linspace(0, n, 12) for n in SIZE)), axis=2).reshape(-1, 2)
+    transform = TRANSFORMS[kind](grid, place(grid))
+    target = tmp_path / "result.tif"
+    write_georeferenced(marked_image, target, transform, WKT)
+    result = gdal.Open(str(target))
+    bands = result.ReadAsArray()
+    assert bands.shape[0] == 4
+    left, pixel, _, top, _, _ = result.GetGeoTransform()
+    marked = (bands[0] < 128) & (bands[3] == 255)
+    rows, columns = np.nonzero(marked)
+    found = np.column_stack([left + (columns + 0.5) * pixel, top - (rows + 0.5) * pixel])
+    for x, y in transform(MARKS):
+        near = found[np.abs(found - (x, y)).max(axis=1) < 40]
+        assert np.abs(near.mean(axis=0) - (x, y)).max() < 0.5
+    corners = bands[3][[0, 0, -1, -1], [0, -1, 0, -1]]
+    assert (corners == 0).all()  # transparent, because the image is turned
+
+
+@pytest.mark.parametrize("compression", COMPRESSION)
+@pytest.mark.parametrize("resampling", RESAMPLING)
+def test_format(compression, resampling, marked_image, tmp_path):
+    target = tmp_path / "result.tif"
+    target.write_text("an older result")
+    grid = np.array([[0, 0], [400, 0], [0, 300], [400, 300]])
+    write_georeferenced(marked_image, target, TRANSFORMS["affine"](grid, place(grid)), WKT, resampling, compression)
+    result = gdal.Open(str(target))
+    assert result.GetMetadataItem("LAYOUT", "IMAGE_STRUCTURE") == "COG"
+    assert result.GetSpatialRef().GetAuthorityCode(None) == "3857"
+    assert not list(tmp_path.glob("*.part*"))
+
+
+def test_cancelling_leaves_nothing_behind(marked_image, tmp_path):
+    class Stop(BaseException):
+        pass
+
+    def progress(fraction):
+        raise Stop
+
+    grid = np.array([[0, 0], [400, 0], [0, 300], [400, 300]])
+    with pytest.raises(Stop):
+        write_georeferenced(
+            marked_image, tmp_path / "x.tif", TRANSFORMS["affine"](grid, place(grid)), WKT, progress=progress
+        )
+    assert [file.name for file in tmp_path.iterdir()] == ["marked.png"]

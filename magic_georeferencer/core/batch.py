@@ -38,15 +38,11 @@ def find_images(paths: Iterable[Path]) -> list[Path]:
     """Image files, and those in folders and their subfolders except for results of this plugin."""
     found: list[Path] = []
     for path in paths:
-        found += (
-            [path]
-            if path.is_file()
-            else sorted(
-                file
-                for file in path.rglob("*")
-                if file.suffix.lower() in SUFFIXES and not file.stem.endswith(ENDING) and file.is_file()
-            )
-        )
+        if path.is_file():
+            found.append(path)
+        else:
+            files = (file for file in path.rglob("*") if file.suffix.lower() in SUFFIXES and file.is_file())
+            found += sorted(file for file in files if not file.stem.endswith(ENDING))
     return found
 
 
@@ -122,9 +118,8 @@ def _add_to_report(file: Path, outcome: Outcome) -> None:
         "coordinate system": solution.crs.authid() if solution else "",
     }
     is_new = not file.exists()
-    with file.open(
-        "a", newline="", encoding="utf-8-sig" if is_new else "utf-8"
-    ) as stream:  # the signature is for Excel
+    encoding = "utf-8-sig" if is_new else "utf-8"  # the signature at the beginning is for Excel
+    with file.open("a", newline="", encoding=encoding) as stream:
         writer = csv.DictWriter(stream, list(row))
         if is_new:
             writer.writeheader()

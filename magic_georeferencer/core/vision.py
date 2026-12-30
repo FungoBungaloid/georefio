@@ -56,19 +56,17 @@ meridian than Greenwich, or north not at the top.
 Give the edges of the area in the picture itself as WGS 84 longitude and latitude: not those of the whole city or \
 region it belongs to. A reasonable estimate helps; say that it is unknown only if you have nothing to go by."""
 
+SIDES = ("west", "south", "east", "north")
 ANSWER = {
     "type": "object",
     "properties": {
         "explanation": {"type": "string", "description": "What identifies the place, in one or two sentences"},
         "known": {"type": "boolean", "description": "false if the place can't be told; the numbers don't matter then"},
-        "west": {"type": "number"},
-        "south": {"type": "number"},
-        "east": {"type": "number"},
-        "north": {"type": "number"},
+        **{side: {"type": "number"} for side in SIDES},
         "heading": {"type": "number", "description": "Direction at the top of the picture: 0 for north, 90 for east"},
         "kind": {"type": "string", "enum": ["map", "imagery"], "description": "Drawing, or picture from the air"},
     },
-    "required": ["explanation", "known", "west", "south", "east", "north", "heading", "kind"],
+    "required": ["explanation", "known", *SIDES, "heading", "kind"],
     "additionalProperties": False,
 }
 
@@ -107,18 +105,12 @@ class Assistant:
             answer = json.loads(ask(picture, feedback))
             if not answer["known"]:
                 raise GeoreferencingError(f"The model doesn't know where this is: {answer['explanation']}")
-            extent, heading = (
-                QgsRectangle(*(float(answer[side]) for side in ("west", "south", "east", "north"))),
-                float(answer["heading"]),
-            )
+            extent, heading = QgsRectangle(*(float(answer[side]) for side in SIDES)), float(answer["heading"])
             view = view_from_extent(extent, QgsCoordinateReferenceSystem("EPSG:4326"))
             if view:
                 lies_on_its_side = round(heading / 90) % 2
-                view = view._replace(
-                    rotation=heading,
-                    width=view.height if lies_on_its_side else view.width,
-                    height=view.width if lies_on_its_side else view.height,
-                )
+                width, height = (view.height, view.width) if lies_on_its_side else (view.width, view.height)
+                view = view._replace(width=width, height=height, rotation=heading)
         except (ValueError, KeyError, TypeError) as error:
             raise GeoreferencingError("The model's answer makes no sense. Another model may do better.") from error
         if view is None:
@@ -126,63 +118,34 @@ class Assistant:
         return Location(view, f"{self.model}: {answer['explanation']}", answer["kind"])
 
     def _ask_anthropic(self, picture: str, feedback: Optional[QgsFeedback]) -> str:
-        text, stop = "", None
+        image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": picture}}
         headers = {"x-api-key": self.key, "anthropic-version": "2026-10-21"}
-        for event in self._stream(
-            "messages",
-            headers,
-            {
-                "model": self.model,
-                "max_tokens": 16000,
-                "stream": True,
-                "output_config": {"format": {"type": "json_schema", "schema": ANSWER}},
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "image",
-                                "source": {"type": "base64", "media_type": "image/jpeg", "data": picture},
-                            },
-                            {"type": "text", "text": PROMPT},
-                        ],
-                    }
-                ],
-            },
-            feedback,
-        ):
+        body = {
+            "model": self.model,
+            "max_tokens": 16000,
+            "stream": True,
+            "output_config": {"format": {"type": "json_schema", "schema": ANSWER}},
+            "messages": [{"role": "user", "content": [image, {"type": "text", "text": PROMPT}]}],
+        }
+        text, stop = "", None
+        for event in self._stream("messages", headers, body, feedback):
             delta = event.get("delta") or {}
             text += delta.get("text", "")
             stop = delta.get("stop_reason") or stop
         return _finished(text, stop, "end_turn")
 
     def _ask_openai(self, picture: str, feedback: Optional[QgsFeedback]) -> str:
+        image = {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{picture}", "detail": "high"}}
+        headers = {"Authorization": f"Bearer {self.key}"}
+        schema = {"name": "place", "strict": True, "schema": ANSWER}
+        body = {
+            "model": self.model,
+            "stream": True,
+            "response_format": {"type": "json_schema", "json_schema": schema},
+            "messages": [{"role": "user", "content": [image, {"type": "text", "text": PROMPT}]}],
+        }
         text, stop = "", None
-        for event in self._stream(
-            "chat/completions",
-            {"Authorization": f"Bearer {self.key}"},
-            {
-                "model": self.model,
-                "stream": True,
-                "response_format": {
-                    "type": "json_schema",
-                    "json_schema": {"name": "place", "strict": True, "schema": ANSWER},
-                },
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "image_url",
-                                "image_url": {"url": f"data:image/jpeg;base64,{picture}", "detail": "high"},
-                            },
-                            {"type": "text", "text": PROMPT},
-                        ],
-                    }
-                ],
-            },
-            feedback,
-        ):
+        for event in self._stream("chat/completions", headers, body, feedback):
             for choice in event.get("choices") or ():
                 text += choice["delta"].get("content") or ""
                 stop = "refusal" if choice["delta"].get("refusal") else choice.get("finish_reason") or stop
@@ -230,10 +193,8 @@ def _stored_key(service: str) -> str:
 def _store_key(service: str, key: str) -> None:
     """Keep a key for this session and, encrypted, for later ones."""
     manager = QgsApplication.authManager()
-    if (
-        key not in (_session_keys.get(service), os.environ.get(SERVICES[service].key_variable))
-        and not manager.isDisabled()
-    ):
+    known = _session_keys.get(service), os.environ.get(SERVICES[service].key_variable)
+    if key not in known and not manager.isDisabled():
         manager.storeAuthSetting(SETTINGS + service, key, True)
     _session_keys[service] = key
     QgsSettings().remove(OLD_KEYS + service)

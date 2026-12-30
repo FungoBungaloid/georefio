@@ -29,7 +29,7 @@ from ..core.georeferencer import Match, Solution, match_image
 from ..core.locations import Location, locate_image, view_from_corners
 from ..core.raster import read_image
 from .jobs import JobBox
-from .layers import add_matches, add_result, remove_layers
+from .layers import add_matches, add_result, hide_layer, remove_layers
 from .options import OptionsBox, ReferenceCombo, default_crs, setup_box
 from .overlay import ImageOverlay
 from .vision_dialog import VisionDialog
@@ -312,6 +312,8 @@ class Panel(QgsDockWidget):
             self._jobs.say("To correct the control points, open the image in Layer > Georeferencer.")
 
     def _position_again(self) -> None:
+        self._matches_button.setChecked(False)
+        hide_layer(self._result_id)
         self._solution = None
         self._jobs.say("")
         self._refresh()

@@ -15,7 +15,7 @@ from qgis.core import (
     QgsReferencedRectangle,
 )
 from qgis.gui import QgsFileWidget
-from qgis.PyQt.QtCore import QEvent
+from qgis.PyQt.QtCore import QEvent, Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView,
@@ -170,6 +170,7 @@ class BatchDialog(QDialog):
             if image not in self._items:
                 item = self._items[image] = QTreeWidgetItem(self._table, [image.name])
                 item.setToolTip(IMAGE, str(image))
+                item.setData(IMAGE, Qt.ItemDataRole.UserRole, str(image))
         self._look_up_positions()
 
     def _remove_selected(self) -> None:
@@ -179,7 +180,7 @@ class BatchDialog(QDialog):
         self._refresh()
 
     def _image_of(self, item: QTreeWidgetItem) -> Path:
-        return Path(item.toolTip(IMAGE))
+        return Path(item.data(IMAGE, Qt.ItemDataRole.UserRole))
 
     def _selected_image(self) -> Optional[Path]:
         items = self._table.selectedItems()

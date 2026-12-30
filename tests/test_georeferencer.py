@@ -1,0 +1,132 @@
+"""From matches to results: transformations, their quality, files with control points, and batches."""
+
+import csv
+
+import numpy as np
+import pytest
+import town
+from osgeo import gdal
+from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransformContext
+
+from magic_georeferencer.core.aligner import Points, View
+from magic_georeferencer.core.basemaps import Basemap, matching_crs
+from magic_georeferencer.core.batch import REPORT, find_images, georeference_many, target_of
+from magic_georeferencer.core.errors import GeoreferencingError
+from magic_georeferencer.core.georeferencer import Match, Options
+from magic_georeferencer.core.locations import Location
+from magic_georeferencer.core.transforms import TRANSFORMS
+
+UTM = QgsCoordinateReferenceSystem("EPSG:32632")
+SOMEWHERE = Location(View(0, 0, 1, 1), "a guess")
+
+
+@pytest.fixture
+def match(plan):
+    """Matches of a plan that are off by a few metres."""
+    random = np.random.default_rng(0)
+    pixels = random.uniform((0, 0), (1000, 700), (500, 2))
+    coordinates = town.true_position(pixels, 100) + random.normal(0, 4, pixels.shape)
+    points = Points(pixels, coordinates, np.ones(len(pixels)))
+    return Match(plan, np.array([1000, 700]), points, "Town", QgsCoordinateTransformContext())
+
+
+def test_solution(match):
+    solution = match.solve(UTM)
+    assert solution.transform.kind == "similarity"
+    assert solution.pixel_size == pytest.approx(2 * np.cos(np.radians(46.95)), rel=0.01)  # Web Mercator exaggerates
+    assert solution.error == pytest.approx(np.sqrt(2) * 4 / 2, rel=0.1)  # 4 m in each direction, 2 m per pixel
+    assert solution.coverage > 0.9
+    assert solution.reliable
+    assert "500 matches" in solution.describe()
+
+
+@pytest.mark.parametrize("kind", TRANSFORMS)
+def test_the_wanted_transformation_is_used(match, kind):
+    assert match.solve(matching_crs(), kind).transform.kind == kind
+
+
+def test_matches_in_only_a_part_of_the_image(match):
+    match.points = match.points.where(match.points.pixels[:, 0] < 400)
+    solution = match.solve(matching_crs())
+    assert solution.coverage == pytest.approx(0.4, abs=0.05)
+    assert not solution.reliable
+
+
+def test_coordinate_system_of_another_place(match):
+    new_zealand = QgsCoordinateReferenceSystem("EPSG:2193")
+    try:
+        solution = match.solve(new_zealand)
+    except GeoreferencingError as error:
+        assert "doesn't cover this place" in str(error)
+    else:
+        assert np.isfinite(solution.coordinates).all()
+
+
+def test_control_points_for_the_georeferencer(match, tmp_path):
+    solution = match.solve(UTM)
+    solution.write_points(tmp_path / "a.points")
+    crs, header, *lines = (tmp_path / "a.points").read_text().splitlines()
+    assert QgsCoordinateReferenceSystem(crs.partition(": ")[2]) == UTM
+    assert header == "mapX,mapY,sourceX,sourceY,enable,dX,dY,residual"
+    points = np.array([line.split(",") for line in lines], float)
+    assert 90 <= len(points) <= 100
+    assert (points[:, 3] <= 0).all()  # rows count downwards
+    assert solution.transform.residuals(points[:, 2:4] * [1, -1], points[:, :2]).mean() < 4
+
+
+# --- many images ---
+
+
+def test_images_in_folders(tmp_path):
+    names = "b.JPG", "a.tif", "sub/c.png", "sub/c_georef.tif", "notes.txt", "a.tif.aux.xml"
+    (tmp_path / "sub").mkdir()
+    for name in names:
+        (tmp_path / name).touch()
+    listed = tmp_path / "notes.txt"
+    assert find_images([tmp_path, listed]) == [tmp_path / name for name in ("a.tif", "b.JPG", "sub/c.png", "notes.txt")]
+
+
+def run(images, folder, map_layer, locate=lambda image: SOMEWHERE, **options):
+    basemaps = [Basemap("Town", [map_layer])]
+    return list(georeference_many(images, folder, locate, basemaps, None, Options(matching_crs()), **options))
+
+
+def test_batch(known_answer, map_layer, plan, tmp_path):
+    images = [plan, tmp_path / "missing.jpg", tmp_path / "unknown.jpg", tmp_path / "sub" / plan.name]
+    folder, progress = tmp_path / "results", []
+    outcomes = run(
+        images,
+        folder,
+        map_layer,
+        lambda image: None if image.stem == "unknown" else SOMEWHERE,
+        save_points=True,
+        progress=lambda fraction, message: progress.append(fraction),
+    )
+    assert [outcome.status for outcome in outcomes] == ["done", "failed", "failed", "failed"]
+    assert "missing.jpg" in outcomes[1].error
+    assert outcomes[2].error == "The position is unknown."
+    assert "same name" in outcomes[3].error
+    assert progress == sorted(progress)
+
+    assert sorted(file.name for file in folder.iterdir()) == [REPORT, "old plan_georef.points", "old plan_georef.tif"]
+    assert gdal.Open(str(target_of(plan, folder))).GetSpatialRef().GetAuthorityCode(None) == "3857"
+    with (folder / REPORT).open(encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert [row["status"] for row in rows] == ["done", "failed", "failed", "failed"]
+    assert rows[0]["position from"] == "a guess"
+    assert rows[0]["matched with"] == "Town"
+    assert float(rows[0]["deviation in metres"]) < 0.01
+
+
+def test_report_goes_on_where_it_ended(known_answer, map_layer, plan, tmp_path):
+    for _ in range(2):
+        run([plan], tmp_path / "results", map_layer)
+    text = (tmp_path / "results" / REPORT).read_bytes().decode()
+    assert text.count("\ufeff") == text.count("position from") == 1
+    assert text.count("done") == 2
+
+
+def test_results_next_to_the_images(known_answer, map_layer, plan):
+    (outcome,) = run([plan], None, map_layer)
+    assert outcome.target == plan.with_name("old plan_georef.tif")
+    assert outcome.target.exists()

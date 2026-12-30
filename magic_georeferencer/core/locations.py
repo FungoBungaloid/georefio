@@ -213,24 +213,17 @@ class Index:
 
     def _position_at(self, time: float) -> tuple[QgsRectangle, QgsCoordinateReferenceSystem]:
         i = bisect_left(self._times, time)
-        (start_time, start, crs), (end_time, end, _) = (
-            self._track[max(i - 1, 0)],
-            self._track[min(i, len(self._track) - 1)],
-        )
+        start_time, start, crs = self._track[max(i - 1, 0)]
+        end_time, end, _ = self._track[min(i, len(self._track) - 1)]
         fraction = min(max((time - start_time) / ((end_time - start_time) or 1), 0), 1)
         point = start + (end - start) * fraction
         return QgsRectangle(point, point), crs
 
     def _view(self, image: Path, entry: _Entry) -> Optional[View]:
-        extent = entry.extent
-        crs = (
-            entry.crs
-            if entry.crs.isValid()
-            else _likely_crs(
-                [QgsPointXY(extent.xMinimum(), extent.yMinimum()), QgsPointXY(extent.xMaximum(), extent.yMaximum())],
-                self._crs,
-            )
-        )
+        extent, crs = entry.extent, entry.crs
+        if not crs.isValid():
+            corners = (extent.xMinimum(), extent.yMinimum()), (extent.xMaximum(), extent.yMaximum())
+            crs = _likely_crs([QgsPointXY(x, y) for x, y in corners], self._crs)
         if extent.width() > 0 and extent.height() > 0:
             return view_from_extent(extent, crs)
         return view_around(extent.center(), crs, image, entry.width or self._width, entry.rotation or 0.0)

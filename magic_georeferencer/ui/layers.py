@@ -67,6 +67,12 @@ def add_matches(solution: Solution) -> QgsMapLayer:
     return _add(layer, image)
 
 
+def hide_layer(layer_id: str) -> None:
+    entry = QgsProject.instance().layerTreeRoot().findLayer(layer_id)
+    if entry:
+        entry.setItemVisibilityChecked(False)
+
+
 def _add(layer: QgsMapLayer, image: Path) -> QgsMapLayer:
     layer.setCustomProperty(RESULT_OF, str(image))
     QgsProject.instance().addMapLayer(layer, False)

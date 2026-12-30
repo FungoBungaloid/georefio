@@ -8,5 +8,5 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# made by tools/package.py
-/dist/
+# downloaded by pytest --model
+/tests/.model/
