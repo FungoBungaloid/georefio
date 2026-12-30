@@ -9,24 +9,17 @@ import json
 import os
 from collections.abc import Iterator
 from pathlib import Path
-from typing import NamedTuple, Optional
+from typing import Callable, NamedTuple, Optional
 
-from qgis.core import (
-    QgsApplication,
-    QgsBlockingNetworkRequest,
-    QgsCoordinateReferenceSystem,
-    QgsFeedback,
-    QgsRectangle,
-    QgsSettings,
-)
-from qgis.PyQt.QtCore import QBuffer, QByteArray, QIODevice, QUrl
+from qgis.core import QgsApplication, QgsCoordinateReferenceSystem, QgsRectangle, QgsSettings
+from qgis.PyQt.QtCore import QBuffer, QByteArray, QIODevice
 from qgis.PyQt.QtGui import QImage
-from qgis.PyQt.QtNetwork import QNetworkRequest
 
 from .basemaps import array_to_image
 from .errors import GeoreferencingError
 from .locations import Location, view_from_extent
 from .raster import read_image
+from .web import fetch
 
 IMAGE_SIZE = 2048  # pixels along the longer side; small labels should stay readable
 SETTINGS = "magic_georeferencer/vision/"
@@ -97,12 +90,12 @@ class Assistant:
         settings.setValue(f"{SETTINGS}{self.service}/model", self.model if self.model != default.model else "")
         _store_key(self.service, self.key)
 
-    def locate(self, image: Path, feedback: Optional[QgsFeedback] = None) -> Location:
-        """Ask where an image is. Takes some seconds."""
+    def locate(self, image: Path, check: Callable[[], None] = lambda: None) -> Location:
+        """Ask where an image is. While waiting, `check` is called often; raise an exception from it to stop."""
         picture = _jpeg(array_to_image(read_image(image, IMAGE_SIZE))).toBase64().data().decode()
         ask = self._ask_anthropic if self.service == "anthropic" else self._ask_openai
         try:
-            answer = json.loads(ask(picture, feedback))
+            answer = json.loads(ask(picture, check))
             if not answer["known"]:
                 raise GeoreferencingError(f"The model doesn't know where this is: {answer['explanation']}")
             extent, heading = QgsRectangle(*(float(answer[side]) for side in SIDES)), float(answer["heading"])
@@ -117,7 +110,7 @@ class Assistant:
             raise GeoreferencingError("The model's answer is not a place on Earth. Another model may do better.")
         return Location(view, f"{self.model}: {answer['explanation']}", answer["kind"])
 
-    def _ask_anthropic(self, picture: str, feedback: Optional[QgsFeedback]) -> str:
+    def _ask_anthropic(self, picture: str, check: Callable[[], None]) -> str:
         image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": picture}}
         headers = {"x-api-key": self.key, "anthropic-version": "2026-10-21"}
         body = {
@@ -128,13 +121,13 @@ class Assistant:
             "messages": [{"role": "user", "content": [image, {"type": "text", "text": PROMPT}]}],
         }
         text, stop = "", None
-        for event in self._stream("messages", headers, body, feedback):
+        for event in self._stream("messages", headers, body, check):
             delta = event.get("delta") or {}
             text += delta.get("text", "")
             stop = delta.get("stop_reason") or stop
         return _finished(text, stop, "end_turn")
 
-    def _ask_openai(self, picture: str, feedback: Optional[QgsFeedback]) -> str:
+    def _ask_openai(self, picture: str, check: Callable[[], None]) -> str:
         image = {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{picture}", "detail": "high"}}
         headers = {"Authorization": f"Bearer {self.key}"}
         schema = {"name": "place", "strict": True, "schema": ANSWER}
@@ -145,28 +138,23 @@ class Assistant:
             "messages": [{"role": "user", "content": [image, {"type": "text", "text": PROMPT}]}],
         }
         text, stop = "", None
-        for event in self._stream("chat/completions", headers, body, feedback):
+        for event in self._stream("chat/completions", headers, body, check):
             for choice in event.get("choices") or ():
                 text += choice["delta"].get("content") or ""
                 stop = "refusal" if choice["delta"].get("refusal") else choice.get("finish_reason") or stop
         return _finished(text, stop, "stop")
 
-    def _stream(self, path: str, headers: dict, body: dict, feedback: Optional[QgsFeedback]) -> Iterator[dict]:
+    def _stream(self, path: str, headers: dict, body: dict, check: Callable[[], None]) -> Iterator[dict]:
         """Post a request and yield the events of the answer.
 
         Answers are streamed only because QGIS gives up on connections that are silent for a
         minute, which is how long some models think.
         """
-        request = QNetworkRequest(QUrl(f"{self.url}/{path}"))
-        for name, value in {"Content-Type": "application/json", **headers}.items():
-            request.setRawHeader(name.encode(), value.encode())
-        poster = QgsBlockingNetworkRequest()
-        error = poster.post(request, QByteArray(json.dumps(body).encode()), True, feedback)
-        content = bytes(poster.reply().content()).decode(errors="replace")
-        if error != QgsBlockingNetworkRequest.ErrorCode.NoError:
-            raise GeoreferencingError(
-                f"{SERVICES[self.service].label}: {_error_message(content) or poster.errorMessage()}"
-            )
+        headers = {"Content-Type": "application/json", **headers}
+        answer, problem = fetch(f"{self.url}/{path}", headers, json.dumps(body).encode(), lambda _: check())
+        content = answer.decode(errors="replace")
+        if problem:
+            raise GeoreferencingError(f"{SERVICES[self.service].label}: {_error_message(content) or problem}")
         for line in content.splitlines():
             if line.startswith("data:") and line[5:].strip() != "[DONE]":
                 event = json.loads(line[5:])

@@ -3,7 +3,7 @@
 from functools import partial
 from typing import Any, Callable, ClassVar, Optional
 
-from qgis.core import QgsApplication, QgsFeedback, QgsTask
+from qgis.core import QgsApplication, QgsTask
 from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtWidgets import QProgressBar, QVBoxLayout, QWidget
 
@@ -14,7 +14,7 @@ from .widgets import button, row, text_label
 class Job(QgsTask):
     """Calls `work(job)` in a background thread and reports the outcome in the main thread.
 
-    The work has to call `job.report()` now and then, which is where cancelling takes effect.
+    The work has to call `job.check()` or `job.report()` often, which is where cancelling takes effect.
     """
 
     message = pyqtSignal(str)  # what is being done
@@ -26,7 +26,6 @@ class Job(QgsTask):
 
     def __init__(self, description: str, work: Callable[["Job"], Any]):
         super().__init__(description, QgsTask.Flag.CanCancel)
-        self.feedback = QgsFeedback()  # for QGIS functions that can be interrupted
         self._work = work
         self._result: Any = None
         self._error = ""
@@ -36,17 +35,16 @@ class Job(QgsTask):
         self._unfinished.add(self)
         QgsApplication.taskManager().addTask(self)
 
-    def report(self, fraction: float, message: str = "") -> None:
+    def check(self) -> None:
         if self.isCanceled():
             raise Cancelled
+
+    def report(self, fraction: float, message: str = "") -> None:
+        self.check()
         self.setProgress(100 * fraction)
         if message and message != self._message:
             self._message = message
             self.message.emit(message)
-
-    def cancel(self) -> None:
-        self.feedback.cancel()
-        super().cancel()
 
     def run(self) -> bool:
         try:

@@ -23,12 +23,12 @@ from io import BytesIO
 from pathlib import Path
 from typing import Callable, NamedTuple, Optional
 
-from qgis.core import QgsApplication, QgsBlockingNetworkRequest, QgsFeedback
+from qgis.core import QgsApplication
 from qgis.PyQt.QtCore import QUrl
-from qgis.PyQt.QtNetwork import QNetworkRequest
 
 from ..matchanything.network import GRAPH_DIR, GRAPHS, Network
 from .errors import GeoreferencingError
+from .web import fetch
 
 logger = logging.getLogger(__name__)
 
@@ -77,10 +77,10 @@ def gpu_available() -> bool:
     )
 
 
-def install(progress: Progress = lambda fraction, message: None, feedback: Optional[QgsFeedback] = None) -> None:
+def install(progress: Progress = lambda fraction, message: None) -> None:
     """Download whatever is missing. Safe to repeat after a failure."""
     shutil.rmtree(home() / "tiles", ignore_errors=True)  # the map tiles that version 1 kept
-    wheel = None if _runtime_available() else choose_wheel(_fetch_index(feedback))
+    wheel = None if _runtime_available() else choose_wheel(_fetch_index(progress))
     sizes = [wheel.size if wheel else 0, 0 if _weights_available() else WEIGHTS_SIZE]
 
     def report(message: str, before: int) -> Callable[[int], None]:
@@ -88,11 +88,11 @@ def install(progress: Progress = lambda fraction, message: None, feedback: Optio
 
     if wheel:
         message = f"Downloading ONNX Runtime ({wheel.size / 1e6:.0f} MB)"
-        _unpack(_download(wheel.url, wheel.sha256, report(message, 0), feedback), _packages_dir())
+        _unpack(_download(wheel.url, wheel.sha256, report(message, 0)), _packages_dir())
         logger.info("Unpacked %s to %s", wheel.name, _packages_dir())
     if sizes[1]:
         message = f"Downloading the matching model ({WEIGHTS_SIZE / 1e6:.0f} MB)"
-        content = _download(WEIGHTS_URL, WEIGHTS_SHA256, report(message, sizes[0]), feedback)
+        content = _download(WEIGHTS_URL, WEIGHTS_SHA256, report(message, sizes[0]))
         _model_dir().mkdir(parents=True, exist_ok=True)
         partial = _model_dir() / (WEIGHTS + ".part")
         partial.write_bytes(content)
@@ -155,8 +155,9 @@ def _weights_available() -> bool:
 # --- downloading ---
 
 
-def _fetch_index(feedback: Optional[QgsFeedback]) -> dict:
-    return json.loads(_download(INDEX_URL, feedback=feedback, accept="application/vnd.pypi.simple.v1+json"))
+def _fetch_index(progress: Progress) -> dict:
+    accept = "application/vnd.pypi.simple.v1+json"
+    return json.loads(_download(INDEX_URL, None, lambda _: progress(0, "Looking for ONNX Runtime"), accept))
 
 
 def choose_wheel(index: dict) -> Wheel:
@@ -199,20 +200,10 @@ def _version(*parts: str) -> tuple[int, ...]:
     return tuple(int(part) for part in parts)
 
 
-def _download(
-    url: str,
-    sha256: Optional[str] = None,
-    progress: Callable[[int], None] = lambda received: None,
-    feedback: Optional[QgsFeedback] = None,
-    accept: str = "*/*",
-) -> bytes:
-    request = QNetworkRequest(QUrl(url))
-    request.setRawHeader(b"Accept", accept.encode())
-    downloader = QgsBlockingNetworkRequest()
-    downloader.downloadProgress.connect(lambda received, total: progress(received))
-    if downloader.get(request, True, feedback) != QgsBlockingNetworkRequest.ErrorCode.NoError:
-        raise GeoreferencingError(f"Download from {QUrl(url).host()} failed: {downloader.errorMessage()}")
-    content = bytes(downloader.reply().content())
+def _download(url: str, sha256: Optional[str], progress: Callable[[int], None], accept: str = "*/*") -> bytes:
+    content, problem = fetch(url, {"Accept": accept}, progress=progress)
+    if problem:
+        raise GeoreferencingError(f"Download from {QUrl(url).host()} failed: {problem}")
     if sha256 and hashlib.sha256(content).hexdigest() != sha256:
         raise GeoreferencingError(f"The download from {QUrl(url).host()} was incomplete or damaged. Please try again.")
     return content

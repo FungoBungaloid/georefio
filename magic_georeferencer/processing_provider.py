@@ -231,7 +231,7 @@ from huggingface.co, about 90 MB together. Does nothing if they are there alread
 
     def processAlgorithm(self, _parameters, _context, feedback) -> dict:
         def work(progress: Callable[..., None]) -> dict:
-            runtime.install(progress, feedback)
+            runtime.install(progress)
             feedback.pushInfo(f"Ready. The files are in {runtime.home()}.")
             return {}
 

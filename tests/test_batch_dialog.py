@@ -82,7 +82,7 @@ def test_searching_the_map_window(dialog, wait):
 def test_asking_a_vision_model_only_about_unknown_images(dialog, images, monkeypatch, wait):
     asked = []
 
-    def locate(image, feedback):
+    def locate(image, check):
         asked.append(image)
         return Location(View(*MIDDLE, 100, 100), "some-model: It says “Town”.")
 

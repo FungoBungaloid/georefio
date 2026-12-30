@@ -230,14 +230,14 @@ def test_download_comes_first(panel, monkeypatch, wait):
     assert "One download before you start" in text_of(panel)
     assert "Georeference" not in text_of(panel).splitlines()
 
-    def fail(progress, feedback):
+    def fail(progress):
         raise GeoreferencingError("Download failed: no connection")
 
     monkeypatch.setattr(runtime, "install", fail)
     press(panel, "Download")
     wait(lambda: "⚠ Download failed: no connection" in text_of(panel))
 
-    def install(progress, feedback):
+    def install(progress):
         nonlocal installed
         progress(1, "Downloading")
         installed = True

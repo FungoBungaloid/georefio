@@ -10,7 +10,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from qgis.core import QgsFeedback
 
 from magic_georeferencer.core import runtime
 from magic_georeferencer.core.errors import GeoreferencingError
@@ -97,35 +96,14 @@ def internet(monkeypatch, tmp_path):
     files[runtime.INDEX_URL] = json.dumps({"files": [entry]}).encode()
     requests = []
 
-    class Request:
-        ErrorCode = runtime.QgsBlockingNetworkRequest.ErrorCode
-
-        def __init__(self):
-            self.downloadProgress = self
-
-        def connect(self, slot):
-            self.tell = slot
-
-        def get(self, request, _force, _feedback):
-            url = request.url().toString()
-            requests.append(url)
-            self.data = files.get(url)
-            if self.data is None:
-                return self.ErrorCode.NetworkError
-            self.tell(len(self.data), len(self.data))
-            return self.ErrorCode.NoError
-
-        def errorMessage(self):
-            return "no connection"
-
-        def reply(self):
-            return self
-
-        def content(self):
-            return self.data
+    def fetch(url, _headers, progress):
+        requests.append(url)
+        content = files.get(url, b"")
+        progress(len(content))
+        return content, "" if content else "no connection"
 
     monkeypatch.setattr(runtime, "home", lambda: tmp_path / "home")
-    monkeypatch.setattr(runtime, "QgsBlockingNetworkRequest", Request)
+    monkeypatch.setattr(runtime, "fetch", fetch)
     monkeypatch.setattr(runtime, "_platform_tag_matches", lambda tag: tag == "any")
     monkeypatch.setattr(runtime, "WEIGHTS_URL", "weights")
     monkeypatch.setattr(runtime, "WEIGHTS_SIZE", len(files["weights"]))
@@ -148,7 +126,7 @@ def test_install(internet):
     left_over.parent.mkdir(parents=True)
     left_over.touch()
     progress = []
-    runtime.install(lambda fraction, message: progress.append((fraction, message)), QgsFeedback())
+    runtime.install(lambda fraction, message: progress.append((fraction, message)))
     assert runtime.is_installed()
     assert sys.path[-1].startswith(str(runtime.home()))  # last, so that it doesn't get in the way of anything
     assert [fraction for fraction, _ in progress] == sorted(fraction for fraction, _ in progress)

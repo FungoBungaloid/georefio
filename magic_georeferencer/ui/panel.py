@@ -214,7 +214,7 @@ class Panel(QgsDockWidget):
         image, assistant = self._image, VisionDialog.ask([self._image], self)
         if assistant:
             self._jobs.run(
-                f"Asking {assistant.model}", lambda job: assistant.locate(image, job.feedback), self._show_answer
+                f"Asking {assistant.model}", lambda job: assistant.locate(image, job.check), self._show_answer
             )
 
     def _show_answer(self, location: Location) -> None:

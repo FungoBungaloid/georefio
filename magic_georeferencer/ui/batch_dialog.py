@@ -1,6 +1,7 @@
 """The window for georeferencing many images in one go."""
 
 from collections.abc import Sequence
+from contextlib import suppress
 from functools import partial
 from pathlib import Path
 from typing import Callable, Optional
@@ -267,7 +268,8 @@ class BatchDialog(QDialog):
     def _position_by_hand(self) -> None:
         image = self._selected_image()
         target = self._target(image)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        with suppress(OSError):  # the panel will say so if the folder is missing
+            target.parent.mkdir(parents=True, exist_ok=True)
         self._outcomes.pop(image, None)
         self._open_in_panel(image, target)
 
@@ -297,7 +299,7 @@ class BatchDialog(QDialog):
 
         def work(job: Job) -> None:
             def locate(image: Path) -> Optional[Location]:
-                return locations.get(image) or window or (assistant and assistant.locate(image, job.feedback))
+                return locations.get(image) or window or (assistant and assistant.locate(image, job.check))
 
             network = runtime.load_network(use_gpu)
             for outcome in georeference_many(

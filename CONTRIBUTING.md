@@ -57,6 +57,7 @@ The panel, the window for many images and the Processing algorithm all take the 
 | `core/locations.py`, `core/vision.py` | Rough positions from tables, GPS tracks, image files and vision models |
 | `core/batch.py` | Many images, and the report about them |
 | `core/runtime.py`, `matchanything/` | Downloading, loading and running the network |
+| `core/web.py` | Requests to servers |
 | `ui/` | The panel, the window for many images, and what they have in common |
 
 The aligner and what it is based on know nothing of QGIS, only of NumPy arrays.

@@ -160,10 +160,7 @@ def setup_box(jobs: JobBox) -> QWidget:
     )
     return column(
         text,
-        button(
-            "Download",
-            lambda: jobs.run("Downloading", lambda job: runtime.install(job.report, job.feedback), lambda _: None),
-        ),
+        button("Download", lambda: jobs.run("Downloading", lambda job: runtime.install(job.report), lambda _: None)),
     )
 
 
