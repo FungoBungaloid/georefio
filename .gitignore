@@ -8,5 +8,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# downloaded by pytest --model
+# downloaded by pytest --model and tools/benchmark.py
 /tests/.model/
+/tools/.benchmark/
