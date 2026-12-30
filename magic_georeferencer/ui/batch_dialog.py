@@ -153,7 +153,7 @@ class BatchDialog(QDialog):
         )
 
     def unload(self) -> None:
-        self._jobs.cancel()
+        self._jobs.unload()
         self.deleteLater()
 
     # --- the list ---

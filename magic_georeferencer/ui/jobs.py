@@ -4,7 +4,7 @@ from functools import partial
 from typing import Any, Callable, ClassVar, Optional
 
 from qgis.core import QgsApplication, QgsTask
-from qgis.PyQt.QtCore import Qt, pyqtSignal
+from qgis.PyQt.QtCore import Qt, pyqtBoundSignal, pyqtSignal
 from qgis.PyQt.QtWidgets import QProgressBar, QVBoxLayout, QWidget
 
 from ..core.errors import Cancelled, explain
@@ -105,24 +105,31 @@ class JobBox(QWidget):
         interim: Callable[[Any], None] = lambda result: None,
         failed: Callable[[], None] = lambda: None,
     ) -> None:
-        """Start a job. If another one is still running, it is cancelled and its result ignored."""
+        """Start a job. If another one is still running, it is cancelled and ignored from now on."""
         self.cancel()
         job = self._job = Job(description, work)
-        job.progressChanged.connect(lambda percent: self._bar.setValue(int(percent)))
-        job.message.connect(self.say)
-        job.interim.connect(interim)
-        job.succeeded.connect(partial(self._end, job, done))
-        job.failed.connect(partial(self._end, job, lambda error: (failed(), self.warn(error))))
+
+        def listen(signal: pyqtBoundSignal, handler: Callable[[Any], Any]) -> None:
+            signal.connect(lambda value: handler(value) if job is self._job else None)
+
+        listen(job.progressChanged, lambda percent: self._bar.setValue(int(percent)))
+        listen(job.message, self.say)
+        listen(job.interim, interim)
+        listen(job.succeeded, partial(self._end, done))
+        listen(job.failed, partial(self._end, lambda error: (failed(), self.warn(error))))
         self.say(description)
         self._bar.setValue(0)
         self._progress.show()
         job.start()
         self.changed.emit()
 
-    def _end(self, job: Job, handler: Callable[[Any], None], outcome: Any) -> None:
-        if job is self._job:
-            self._job = None
-            self.say("")
-            self._progress.hide()
-            self.changed.emit()
-            handler(outcome)
+    def unload(self) -> None:
+        self.cancel()
+        self._job = None  # so that nothing it still reports gets here
+
+    def _end(self, handler: Callable[[Any], Any], outcome: Any) -> None:
+        self._job = None
+        self.say("")
+        self._progress.hide()
+        self.changed.emit()
+        handler(outcome)

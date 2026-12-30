@@ -2,17 +2,21 @@
 
 import configparser
 import json
+import sys
+import time
 from pathlib import Path
 
 import pytest
 import town
 from qgis.core import QgsApplication, QgsProcessingContext, QgsProcessingFeedback, QgsProject, QgsRasterLayer
+from qgis.PyQt.QtCore import QCoreApplication, QEvent
 
 import magic_georeferencer
 from magic_georeferencer.core.basemaps import automatic_sources, tile_sources
 from magic_georeferencer.core.errors import explain
 from magic_georeferencer.core.raster import COMPRESSION, RESAMPLING
 from magic_georeferencer.ui import options
+from magic_georeferencer.ui.jobs import Job
 
 FOLDER = Path(magic_georeferencer.__file__).parent
 
@@ -61,6 +65,29 @@ def test_unloading(iface, known_answer):
     iface.removeToolBarIcon.assert_called_once()
     iface.removeCustomActionForLayerType.assert_called_once()
     iface.removeDockWidget.assert_called_once()
+
+
+def test_unloading_while_working(iface, known_answer, wait, monkeypatch):
+    """This happens when the plugin is updated. Nothing may reach the windows any more: they are gone."""
+    errors = []
+    monkeypatch.setattr(sys, "excepthook", lambda _kind, error, _traceback: errors.append(error))
+    plugin = magic_georeferencer.classFactory(iface)
+    plugin.initGui()
+    plugin._open_batch(())
+    plugin._open_panel()
+
+    def work(job):
+        while True:
+            job.report(0.5, "Working")
+            time.sleep(0.01)
+
+    for window in plugin._batch, plugin._panel:
+        window._jobs.run("Starting", work, lambda _: None)
+        wait(lambda jobs=window._jobs: jobs._text.text() == "Working")
+    plugin.unload()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    wait(lambda: not Job._unfinished)
+    assert not errors
 
 
 def test_unexpected_errors_are_logged(plugin):

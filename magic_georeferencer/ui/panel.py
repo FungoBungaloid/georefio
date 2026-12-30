@@ -95,7 +95,7 @@ class Panel(QgsDockWidget):
 
     def unload(self) -> None:
         self._canvas.layersChanged.disconnect(self._refresh)
-        self._jobs.cancel()
+        self._jobs.unload()
         self._overlay.deleteLater()
         self.deleteLater()
 
