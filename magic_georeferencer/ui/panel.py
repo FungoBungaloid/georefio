@@ -5,7 +5,7 @@ from functools import partial
 from pathlib import Path
 from typing import Callable, Optional
 
-from qgis.core import QgsProject, QgsProviderRegistry
+from qgis.core import QgsCsException, QgsProject, QgsProviderRegistry
 from qgis.gui import QgsDockWidget, QgsFileWidget
 from qgis.PyQt.QtCore import QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QImage
@@ -22,6 +22,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ..core import runtime
+from ..core.aligner import View
 from ..core.basemaps import array_to_image, automatic_sources
 from ..core.batch import target_of
 from ..core.errors import GeoreferencingError
@@ -205,7 +206,7 @@ class Panel(QgsDockWidget):
         QgsProject.instance().addMapLayer(automatic_sources()[0].layer())
 
     def _go_to_known_location(self) -> None:
-        self._overlay.show_at(self._location.view)
+        self._show_at(self._location.view)
 
     def _ask_model(self) -> None:
         image, assistant = self._image, VisionDialog.ask([self._image], self)
@@ -215,8 +216,16 @@ class Panel(QgsDockWidget):
             )
 
     def _show_answer(self, location: Location) -> None:
-        self._overlay.show_at(location.view)
         self._jobs.say(location.source)
+        self._show_at(location.view)
+
+    def _show_at(self, view: Optional[View]) -> None:
+        """Move the map until the image is above the given part of it."""
+        try:
+            if view:
+                self._overlay.show_at(view)
+        except QgsCsException:
+            self._jobs.warn("The coordinate system of the project doesn't cover this place.")
 
     # --- from the position to the result ---
 
@@ -239,7 +248,9 @@ class Panel(QgsDockWidget):
             )
 
     def _may_write(self, target: Path) -> bool:
-        if target == self._image:
+        if target.is_dir():  # as is Path("")
+            self._jobs.warn("Please choose a file for the result.")
+        elif target == self._image:
             self._jobs.warn("Please save the result under another name: the image itself is never changed.")
         elif not target.parent.is_dir():
             self._jobs.warn(f"The folder {target.parent} does not exist.")
@@ -285,7 +296,7 @@ class Panel(QgsDockWidget):
         self._verdict.setText(verdict + solution.describe())
         self._refresh()
         if is_new:
-            self._overlay.show_at(view_from_corners(solution.corners(), solution.crs))
+            self._show_at(view_from_corners(solution.corners(), solution.crs))
 
     # --- after that ---
 

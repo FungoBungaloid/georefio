@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 import town
-from qgis.core import QgsProject, QgsRectangle
+from qgis.core import QgsCoordinateReferenceSystem, QgsProject, QgsRectangle
 from qgis.PyQt.QtCore import QMimeData, Qt, QUrl
 from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
 from ui import choose, follow, press, text_of
@@ -114,6 +114,10 @@ def test_files_are_not_replaced_without_asking(positioned, plan, monkeypatch):
     press(positioned, "Georeference")
     assert "the image itself is never changed" in text_of(positioned)
 
+    positioned._target.setFilePath("")
+    press(positioned, "Georeference")
+    assert "choose a file" in text_of(positioned)
+
 
 def test_nothing_found(positioned, monkeypatch, wait):
     def match_image(*_):
@@ -165,6 +169,16 @@ def test_images_with_a_known_position(panel, iface, map_layer, tmp_path, wait):
         )
     )
     assert panel._overlay.view() == pytest.approx(View(MIDDLE[0] + 500, MIDDLE[1] - 250, 1000, 500), abs=1)
+
+
+def test_place_that_the_project_cannot_show(panel, iface, map_layer, tmp_path, wait):
+    image = town.save(np.zeros((100, 200, 3), np.uint8), tmp_path / "a.tif", (MIDDLE[0], 5, 0, MIDDLE[1], 0, -5))
+    other_side = QgsCoordinateReferenceSystem.fromProj("+proj=ortho +lat_0=-47 +lon_0=-172")
+    iface.mapCanvas().setDestinationCrs(other_side)
+    panel.open(image)
+    wait(lambda: "The position is known" in text_of(panel))
+    follow(panel, "go")
+    assert "⚠ The coordinate system of the project doesn't cover this place." in text_of(panel)
 
 
 def test_asking_a_vision_model(positioned, iface, monkeypatch, wait):

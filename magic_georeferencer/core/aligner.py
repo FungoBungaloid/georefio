@@ -130,8 +130,7 @@ class Aligner:
         self.renders = renders
         self.progress = progress
         self._attempts = 0
-        self._image_features: dict[tuple, Features] = {}
-        self._map_features: dict[tuple, Features] = {}
+        self._map_features: dict[tuple[int, Window], Features] = {}
 
     def align(self, view: View) -> tuple[Points, int]:
         """Matching points from all over the image, and the index of the map they were found on."""
@@ -162,8 +161,7 @@ class Aligner:
                 f"Searching (rotation {rotation}°, scale {scale:g})",
             )
             self._attempts += 1
-            found = [self._try(view, rotation, scale, reference) for reference in range(len(self.renders))]
-            candidates += [candidate for candidate in found if candidate and candidate.support >= self.WEAK]
+            candidates += self._try(view, rotation, scale)
             if eager and any(candidate.support >= self.STRONG for candidate in candidates):
                 result = self._refine_best(candidates)
                 if result:
@@ -171,35 +169,35 @@ class Aligner:
                 candidates = []
         return self._refine_best(candidates)
 
-    def _try(self, view: View, rotation: float, scale: float, reference: int) -> Optional[Candidate]:
-        """Match coarsely, assuming that the view is off by a rotation and a scale."""
+    def _try(self, view: View, rotation: float, scale: float) -> list[Candidate]:
+        """Match coarsely with each map, assuming that the view is off by a rotation and a scale."""
         rotation += view.rotation
         units = scale * min(view.width / self.image.width, view.height / self.image.height)  # per image pixel
         extent = _rotated_extent(self.size * units, rotation)
         reach = (extent if view.centred else np.maximum(extent, (view.width, view.height))) * MARGIN / 2
         window = Window.covering(view.x - reach[0], view.y - reach[1], view.x + reach[0], view.y + reach[1], SIZE)
-        density = round(window.pixel_size / units, 9)
-        matrix, width, height = self._rotated_canvas(rotation, density)
-        matches = self.network.match(
-            self._remember(self._image_features, (rotation, density), lambda: self.image.sample(matrix, width, height)),
-            self._remember(self._map_features, (reference, window), lambda: self._draw_map(window, reference)),
-            precise=False,
-        )
-        points = self._collect(matches, matrix, window)
-        transform, support = find_similarity(
-            points.pixels,
-            points.coordinates,
-            1.5 * CELL * window.pixel_size,
-            block_weights(points.pixels, self.size),
-            (0.4 * units, 2.5 * units),
-        )
-        return Candidate(support, transform, reference) if transform else None
+        matrix, width, height = self._rotated_canvas(rotation, window.pixel_size / units)
+        image_features = self._coarse_features(self.image.sample(matrix, width, height))
+        candidates = []
+        for reference in range(len(self.renders)):
+            if (reference, window) not in self._map_features:  # several attempts share them
+                self._map_features[reference, window] = self._coarse_features(self._draw_map(window, reference))
+            matches = self.network.match(image_features, self._map_features[reference, window], precise=False)
+            points = self._collect(matches, matrix, window)
+            transform, support = find_similarity(
+                points.pixels,
+                points.coordinates,
+                1.5 * CELL * window.pixel_size,
+                block_weights(points.pixels, self.size),
+                (0.4 * units, 2.5 * units),
+            )
+            if transform and support >= self.WEAK:
+                candidates.append(Candidate(support, transform, reference))
+        return candidates
 
-    def _remember(self, cache: dict[tuple, Features], key: tuple, draw: Callable[[], np.ndarray]) -> Features:
-        """The features of a picture that several attempts share. The fine ones, most of the data, aren't needed."""
-        if key not in cache:
-            cache[key] = self.network.features(draw())._replace(quarter=None, half=None)
-        return cache[key]
+    def _coarse_features(self, picture: np.ndarray) -> Features:
+        """Without the fine ones, which are most of the data and don't matter for the search."""
+        return self.network.features(picture)._replace(quarter=None, half=None)
 
     def _rotated_canvas(self, rotation: float, density: float) -> tuple[np.ndarray, int, int]:
         """The placement and size of a canvas that shows the whole image, rotated clockwise.
