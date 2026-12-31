@@ -101,7 +101,7 @@ def test_file_with_several_images(tmp_path):
 # --- writing ---
 
 SIZE = np.array([400, 300])
-MARKS = np.array([[60, 40], [340, 50], [330, 260], [50, 250], [200, 150]])  # centres of coloured squares
+MARKS = np.array([[8, 8], [392, 10], [390, 292], [10, 290], [200, 150]])  # centres of coloured squares
 
 
 @pytest.fixture
@@ -113,10 +113,11 @@ def marked_image(tmp_path):
 
 
 def place(pixels):
-    """Turned by 20 degrees and slightly bent, 3 m per pixel."""
+    """Turned by 20 degrees, tilted and slightly bent, 3 m per pixel."""
     x, y = (pixels - SIZE / 2).T
-    cos, sin = 3 * np.cos(np.radians(20)), 3 * np.sin(np.radians(20))
-    return np.column_stack([828000 + cos * x - sin * y, 5934000 - sin * x - cos * y + (x / 40) ** 2])
+    x, y = 3 * x / (1 + y / 600), 3 * y / (1 + y / 600) + (x / 40) ** 2
+    cos, sin = np.cos(np.radians(20)), np.sin(np.radians(20))
+    return np.column_stack([828000 + cos * x - sin * y, 5934000 - sin * x - cos * y])
 
 
 @pytest.mark.parametrize("kind", TRANSFORMS)
@@ -129,18 +130,37 @@ def test_everything_ends_up_where_it_belongs(kind, marked_image, tmp_path):
     bands = result.ReadAsArray()
     assert bands.shape[0] == 4
     left, pixel, _, top, _, _ = result.GetGeoTransform()
-    marked = (bands[0] < 128) & (bands[3] == 255)
+    marked = np.where(bands[3] == 255, 255.0 - bands[0], 0)
     rows, columns = np.nonzero(marked)
     found = np.column_stack([left + (columns + 0.5) * pixel, top - (rows + 0.5) * pixel])
     for x, y in transform(MARKS):
-        near = found[np.abs(found - (x, y)).max(axis=1) < 40]
-        assert np.abs(near.mean(axis=0) - (x, y)).max() < 0.5
+        near = np.abs(found - (x, y)).max(axis=1) < 40
+        centre = np.average(found[near], axis=0, weights=marked[marked > 0][near])
+        assert np.abs(centre - (x, y)).max() < 0.75  # a quarter of a pixel. GDAL takes the liberty of an eighth.
     corners = bands[3][[0, 0, -1, -1], [0, -1, 0, -1]]
     assert (corners == 0).all()  # transparent, because the image is turned
 
 
 CORNERS = np.array([[0, 0], [400, 0], [0, 300], [400, 300]])
 AFFINE = TRANSFORMS["affine"](CORNERS, place(CORNERS))
+
+
+@pytest.mark.parametrize("kind, tilt", [("affine", 0), ("projective", 0.5)])
+def test_results_are_as_fine_as_the_middle_of_the_image(kind, tilt, marked_image, tmp_path):
+    """Even if its pixels aren't square on the map, as in degrees or in photos taken at an angle."""
+    x, y = (CORNERS - SIZE / 2).T
+    transform = TRANSFORMS[kind](CORNERS, np.column_stack([2 * x, -3 * y]) / (1 + tilt * y / 150)[:, None])
+    write_georeferenced(marked_image, tmp_path / "result.tif", transform, WKT)
+    assert gdal.Open(str(tmp_path / "result.tif")).GetGeoTransform()[1] == pytest.approx(2, rel=0.01)
+
+
+def test_nonsense_does_not_fill_the_disk(marked_image, tmp_path):
+    """A polynomial that puts the edges of the image very far away."""
+    grid = np.stack(np.meshgrid(*(np.linspace(0, n, 12) for n in SIZE)), axis=2).reshape(-1, 2)
+    transform = TRANSFORMS["polynomial3"](grid, (grid - SIZE / 2) ** 3)
+    write_georeferenced(marked_image, tmp_path / "result.tif", transform, WKT)
+    result = gdal.Open(str(tmp_path / "result.tif"))
+    assert result.RasterXSize * result.RasterYSize < 11 * SIZE.prod()
 
 
 @pytest.mark.parametrize("compression", COMPRESSION)

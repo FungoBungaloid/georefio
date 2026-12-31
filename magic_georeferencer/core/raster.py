@@ -15,7 +15,7 @@ from .transforms import Transform
 
 RESAMPLING = ("cubic", "bilinear", "lanczos", "nearest")
 COMPRESSION = {"lossless": ("COMPRESS=DEFLATE", "PREDICTOR=YES"), "jpeg": ("COMPRESS=JPEG", "QUALITY=90")}
-GRID = 20  # control points along each side of the image, see write_georeferenced
+GRID = 20  # control points along each side of the image
 
 
 def image_size(path: Path) -> tuple[int, int]:
@@ -72,14 +72,10 @@ def write_georeferenced(
     problem, image = f"Can't write {target}", _with_plain_colors(open_raster(source))
     if image.RasterCount - _has_alpha(image) not in (1, 3) or image.GetRasterBand(1).DataType != gdal.GDT_Byte:
         compression = "lossless"  # JPEG can't store such images, and GDAL would write an empty one
+    size = np.array([image.RasterXSize, image.RasterYSize])
+    pixel = _pixel_size(transform, size)
     placed = _call(
-        problem,
-        gdal.Translate,
-        "",
-        image,
-        format="VRT",
-        outputSRS=crs_wkt,
-        GCPs=_control_grid(transform, image.RasterXSize, image.RasterYSize),
+        problem, gdal.Translate, "", image, format="VRT", outputSRS=crs_wkt, GCPs=_control_grid(transform, size)
     )
     stopped = []
 
@@ -92,7 +88,7 @@ def write_georeferenced(
         return not stopped
 
     partial = target.with_name(target.stem + ".part.tif")
-    order = {"similarity": 1, "affine": 1}.get(transform.kind)
+    straight = transform.kind in ("similarity", "affine")
     try:
         written = _call(
             problem,
@@ -100,13 +96,15 @@ def write_georeferenced(
             str(partial),
             placed,
             format="COG",
+            xRes=pixel,
+            yRes=pixel,
             resampleAlg=resampling,
             dstAlpha=not _has_alpha(placed),
             multithread=True,
             warpMemoryLimit=512,
             callback=callback,
             creationOptions=[*COMPRESSION[compression], "BIGTIFF=IF_SAFER", "NUM_THREADS=ALL_CPUS"],
-            **({"polynomialOrder": order} if order else {"tps": True}),
+            **({"polynomialOrder": 1} if straight else {"tps": True}),
         )
         del written  # closes the file
         os.replace(partial, target)
@@ -118,15 +116,33 @@ def write_georeferenced(
         partial.unlink(missing_ok=True)
 
 
-def _control_grid(transform: Transform, width: int, height: int) -> list:
+def _pixel_size(transform: Transform, size: np.ndarray) -> float:
+    """Makes the result as fine as the image in its middle.
+
+    GDAL would lose details if a photo was taken at an angle, or if the result is in degrees.
+    """
+    left, right, top, bottom = transform(size * [[0.25, 0.5], [0.75, 0.5], [0.5, 0.25], [0.5, 0.75]])
+    fine = (np.linalg.norm([right - left, bottom - top], axis=1) / (size / 2)).min()
+    # With matches in a small part of the image only, a polynomial can put the rest of it very far away.
+    area = np.ptp(transform(_grid(size)), axis=0).prod()
+    return float(max(fine, np.sqrt(area / (10 * size.prod()))))
+
+
+def _grid(size: np.ndarray, beyond: int = 0) -> np.ndarray:
+    """Regularly spaced points of an image, and that many rows of points beyond its edges."""
+    steps = np.arange(-beyond, GRID + beyond) / (GRID - 1)
+    return np.stack(np.meshgrid(steps, steps), axis=2).reshape(-1, 2) * size
+
+
+def _control_grid(transform: Transform, size: np.ndarray) -> list:
     """Points that make GDAL reproduce our transformation.
 
     GDAL can't be handed a transformation, only control points through which it lays its
     own. Exact points on a regular grid leave it no choice: a polynomial fits them
     perfectly, and between them a thin plate spline follows any smooth transformation.
+    The spline is less precise at the edges of the grid, so this extends beyond the image.
     """
-    columns, rows = np.meshgrid(np.linspace(0, width, GRID), np.linspace(0, height, GRID))
-    pixels = np.column_stack([columns.ravel(), rows.ravel()])
+    pixels = _grid(size, beyond=2)
     return [
         gdal.GCP(x, y, 0, column, row) for (x, y), (column, row) in zip(transform(pixels).tolist(), pixels.tolist())
     ]
