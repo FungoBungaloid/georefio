@@ -13,7 +13,7 @@ jobs:
       matrix:
         code: [old, new]
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
         with:
@@ -24,16 +24,18 @@ jobs:
           create-args: qgis=3.44 python=3.12 pytest
           init-shell: none
       - run: sysctl -a | grep -E "perflevel|physicalcpu|logicalcpu|hw.ncpu|brand_string" || true
-      - name: Go back to the code that crashed, but keep the fast network
+      - name: Go back to the code that crashed
         if: matrix.code == 'old'
         run: |
-          cp tools/mac.py magic_georeferencer/matchanything/network.py $RUNNER_TEMP
+          cp tools/mac.py $RUNNER_TEMP
           git checkout -q c06fd00
-          cp $RUNNER_TEMP/network.py magic_georeferencer/matchanything/network.py
           cp $RUNNER_TEMP/mac.py tools/mac.py
+      - name: Match as slowly as then
+        if: matrix.code == 'new'
+        run: |
+          perl -0pi -e 's/        if sys.platform == "darwin":\n.*\n//' magic_georeferencer/matchanything/network.py
+          git diff
       - name: What makes QGIS crash at the end?
-        env:
-          PYTHONFAULTHANDLER: 1
         run: |
           set +e
           log=$HOME/Library/Logs/DiagnosticReports
@@ -44,8 +46,6 @@ jobs:
             echo "$(date +%T) exit code $code: $name: $(grep -E '(passed|failed).* in ' out.txt)"
             [ $code = 0 ] || tail -n 30 out.txt
           }
-          for i in 1 2 3 4 5; do try "without the network, $i" python -m pytest; done
-          try "network only" python -m pytest --model tests/test_end_to_end.py
           for i in 1 2 3; do try "everything, $i" python -m pytest --model; done
           sleep 20
           ls -la $log
