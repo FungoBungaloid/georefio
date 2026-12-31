@@ -2,12 +2,13 @@
 
 import json
 import math
+import unicodedata
 from pathlib import Path
 
 import numpy as np
 import pytest
 import town
-from osgeo import gdal
+from osgeo import gdal, ogr
 from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
@@ -139,6 +140,41 @@ def test_table_with_centres(tmp_path):
     assert c is None  # it is only mentioned in a note
 
 
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "cp1252"])
+@pytest.mark.parametrize("line_end", ["\n", "\r\n", "\r"])
+def test_whatever_saved_the_table(tmp_path, encoding, line_end):
+    table = tmp_path / "Übersicht.txt"
+    lines = "Bild\tlon\tlat\tWidth_m", "Größe\t1\t2\t3", "Zürich 1890.tif\t7,4386\t46,9511\t500,5", ""
+    table.write_bytes(line_end.join(lines).encode(encoding))
+    image = picture(tmp_path / "Zürich 1890.tif")
+    location = Index(table, [image], SWISS).locate(image)
+    assert is_at(location, 500.5, 375.375)
+    assert location.source == "listed in Übersicht.txt"
+
+
+@pytest.mark.parametrize("driver", ["XLSX", "ODS"])
+def test_spreadsheet_with_numbered_maps(tmp_path, driver):
+    file = tmp_path / f"sheets.{driver.lower()}"
+    dataset = ogr.GetDriverByName(driver).CreateDataSource(str(file))
+    layer = dataset.CreateLayer("Sheet 1")
+    for title, kind in ("Sheet", ogr.OFTInteger), ("Lon", ogr.OFTReal), ("Lat", ogr.OFTReal), ("Width_m", ogr.OFTReal):
+        layer.CreateField(ogr.FieldDefn(title, kind))
+    for row in (1165, 1.0, 2.0, 3.0), (1166, *BERN, 500.5):
+        feature = ogr.Feature(layer.GetLayerDefn())
+        for i, value in enumerate(row):
+            feature.SetField(i, value)
+        layer.CreateFeature(feature)
+    del feature, layer, dataset  # saves the file
+    image = picture(tmp_path / "1166.tif")
+    assert is_at(Index(file, [image], SWISS).locate(image), 500.5, 375.375)
+
+
+def test_accents_as_macs_store_them(tmp_path):
+    (tmp_path / "positions.csv").write_text("name,lon,lat\nGenève,7.4386,46.9511\n", encoding="utf-8")
+    image = picture(tmp_path / unicodedata.normalize("NFD", "Genève.tif"))
+    assert is_at(Index(tmp_path / "positions.csv", [image], SWISS).locate(image), 1000, 750)
+
+
 def test_table_with_outlines(tmp_path):
     table = tmp_path / "sheets.csv"
     outline = "POLYGON((2599000 1199500, 2601000 1199500, 2601000 1200500, 2599000 1200500, 2599000 1199500))"
@@ -186,6 +222,13 @@ def test_gps_track(track, tmp_path, time, offset, place):
     assert is_at(Index(track, [image], SWISS).locate(image), 1000, 750, place)
 
 
+def test_track_as_a_table(tmp_path):
+    table = tmp_path / "track.csv"
+    table.write_text("time,lat,lon\n2024-05-01T08:00:00Z,46.9511,7.4286\n2024-05-01 08:02:00,46.9511,7.4486\n")
+    image = photo(tmp_path / "a.jpg", DateTimeOriginal="2024:05:01 08:01:00")
+    assert is_at(Index(table, [image], SWISS).locate(image), 1000, 750)
+
+
 def test_photo_taken_at_another_time_than_the_track(track, tmp_path):
     image = photo(tmp_path / "a.jpg", DateTimeOriginal="2024:05:01 10:01:00")
     assert Index(track, [image], SWISS).locate(image) is None
@@ -197,9 +240,15 @@ def test_waypoints_go_by_name(track, tmp_path):
 
 
 def test_useless_lists(tmp_path):
-    (tmp_path / "names.csv").write_text("name,comment\na,somewhere\n")
-    for name in "names.csv", "missing.csv":
-        with pytest.raises(GeoreferencingError, match="no positions in"):
+    (tmp_path / "names.csv").write_text("name,lon,lat\na,nan,somewhere\n")
+    (tmp_path / "nothing.txt").touch()
+    for name, message in (
+        ("names.csv", "There are no positions in names.csv"),
+        ("nothing.txt", "There are no positions in nothing.txt"),
+        ("missing.csv", "Can't read missing.csv"),
+        ("missing.gpkg", "There are no positions in missing.gpkg"),
+    ):
+        with pytest.raises(GeoreferencingError, match=message):
             Index(tmp_path / name, [tmp_path / "a.png"], SWISS)
 
 

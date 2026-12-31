@@ -148,7 +148,7 @@ def test_algorithm(plugin, plan, map_layer, tmp_path):
 
 def test_algorithm_takes_the_coordinate_system_of_the_project(plugin, plan, map_layer, tmp_path):
     positions = tmp_path / "positions.csv"
-    positions.write_text("name,lon,lat\nold plan.jpg,7.45,46.94\n")
+    positions.write_text("name,lon,lat\nKöniz 1890.jpg,7.45,46.94\n", encoding="utf-8")
     results = run(plan, tmp_path, POSITIONS=str(positions), LAYERS=[map_layer], POINTS=None)
     assert QgsRasterLayer(results["OUTPUT"]).crs() == QgsProject.instance().crs()
 

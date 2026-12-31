@@ -54,10 +54,10 @@ def test_from_an_image_to_its_result(positioned, plan, wait):
     press(positioned, "Georeference")
     wait(lambda: "Done." in text_of(positioned))
     assert "of the image matches the visible layers" in text_of(positioned)
-    (result,) = layers("old plan_georef")
+    (result,) = layers("Köniz 1890_georef")
     assert result.extent().center().x() == pytest.approx(MIDDLE[0], abs=5)
     assert result.crs() == QgsProject.instance().crs()
-    assert Path(result.source()) == plan.with_name("old plan_georef.tif")
+    assert Path(result.source()) == plan.with_name("Köniz 1890_georef.tif")
 
 
 def test_other_options_change_the_result_without_matching_again(positioned, monkeypatch, wait):
@@ -68,7 +68,7 @@ def test_other_options_change_the_result_without_matching_again(positioned, monk
     choose(positioned, TRANSFORMS["affine"].label)
     wait(lambda: "Transformation: Affine" in text_of(positioned))
     positioned._options._crs.setCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
-    wait(lambda: [layer.crs().authid() for layer in layers("old plan_georef")] == ["EPSG:4326"])
+    wait(lambda: [layer.crs().authid() for layer in layers("Köniz 1890_georef")] == ["EPSG:4326"])
 
 
 def test_nothing_has_to_be_scrolled_sideways(positioned, iface, wait):
@@ -101,10 +101,10 @@ def test_looking_at_the_matches(positioned, wait):
     press(positioned, "Georeference")
     wait(lambda: "Done." in text_of(positioned))
     press(positioned, "Show matches")
-    (matches,) = layers("Matches of old plan.jpg")
+    (matches,) = layers("Matches of Köniz 1890.jpg")
     assert matches.featureCount() == 400
     press(positioned, "Show matches")
-    assert not layers("Matches of old plan.jpg")
+    assert not layers("Matches of Köniz 1890.jpg")
 
 
 def test_positioning_again(positioned, monkeypatch, wait):
@@ -112,13 +112,13 @@ def test_positioning_again(positioned, monkeypatch, wait):
     wait(lambda: "Done." in text_of(positioned))
     press(positioned, "Show matches")
     press(positioned, "Position again")
-    assert not layers("Matches of old plan.jpg")
-    assert not is_shown(layers("old plan_georef")[0])  # it would cover the map
+    assert not layers("Matches of Köniz 1890.jpg")
+    assert not is_shown(layers("Köniz 1890_georef")[0])  # it would cover the map
 
     monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
     press(positioned, "Georeference")
     wait(lambda: "Done." in text_of(positioned))
-    (result,) = layers("old plan_georef")
+    (result,) = layers("Köniz 1890_georef")
     assert is_shown(result)
 
 
@@ -127,11 +127,11 @@ def test_control_points_get_the_name_that_the_georeferencer_looks_for(positioned
     wait(lambda: "Done." in text_of(positioned))
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda parent, title, name, kinds: (name, kinds))
     press(positioned, "Save control points…")
-    assert plan.with_name("old plan.jpg.points").exists()
+    assert plan.with_name("Köniz 1890.jpg.points").exists()
 
 
 def test_files_are_not_replaced_without_asking(positioned, plan, monkeypatch):
-    target = plan.with_name("old plan_georef.tif")
+    target = plan.with_name("Köniz 1890_georef.tif")
     target.write_text("precious")
     monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.No)
     press(positioned, "Georeference")

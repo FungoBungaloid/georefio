@@ -106,7 +106,7 @@ class BatchDialog(QDialog):
         self._index = QgsFileWidget()
         self._index.setDialogTitle("Choose a list of positions")
         self._index.setFilter(
-            "Tables and vector layers (*.csv *.tsv *.txt *.gpx *.geojson *.json *.gpkg *.shp *.kml *.kmz)"
+            "Tables and vector layers (*.csv *.tsv *.txt *.xlsx *.ods *.gpx *.geojson *.json *.gpkg *.shp *.kml *.kmz)"
             ";;All files (*)"
         )
         self._index.lineEdit().setPlaceholderText("Optional: table, GPS track or vector layer")

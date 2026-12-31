@@ -89,7 +89,7 @@ For all others, choose what to do under *If the position is unknown*: leave them
 
 A list can be a table or anything else that QGIS can open as a vector layer:
 
-- **A table** (CSV) with one row per image. One column has the names of the images, with or without folder and
+- **A table** (CSV, Excel, OpenDocument) with one row per image. One column has the names of the images, with or without folder and
   extension; it can have any title. The other columns are recognized by theirs:
 
   | Column | Titles |  |

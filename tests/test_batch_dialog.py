@@ -22,7 +22,8 @@ def images(plan):
     """Two copies of the plan. A table has the position of the first one."""
     second = plan.with_name("unlisted.jpg")
     shutil.copy(plan, second)
-    plan.with_name("positions.csv").write_text(f"image,x,y\nold plan,{MIDDLE[0]},{MIDDLE[1]}\n")
+    table = f"image,x,y\nKöniz 1890,{MIDDLE[0]},{MIDDLE[1]}\n"
+    plan.with_name("positions.csv").write_text(table, encoding="utf-8")
     return [plan, second]
 
 
@@ -57,9 +58,9 @@ def test_images_without_a_position_are_left_out(dialog, images, wait):
     wait(lambda: "1 done, 1 failed" in text_of(dialog))
     assert "of the image matches Town" in rows(dialog, RESULT)[0]
     assert rows(dialog, RESULT)[1] == "The position is unknown."
-    assert results() == ["old plan_georef"]
+    assert results() == ["Köniz 1890_georef"]
     folder = images[0].parent / "georeferenced"
-    assert sorted(file.name for file in folder.iterdir()) == [REPORT, "old plan_georef.tif"]
+    assert sorted(file.name for file in folder.iterdir()) == ["Köniz 1890_georef.tif", REPORT]
 
     press(dialog, "Georeference")  # tries only the other one again
     wait(lambda: "1 failed." in text_of(dialog))
@@ -69,14 +70,14 @@ def test_searching_the_map_window(dialog, wait):
     choose(dialog, "Search what the map window shows")
     press(dialog, "Georeference")
     wait(lambda: "2 done" in text_of(dialog))
-    assert results() == ["old plan_georef", "unlisted_georef"]
+    assert results() == ["Köniz 1890_georef", "unlisted_georef"]
 
     press(dialog, "Georeference")
     assert "All images have been georeferenced." in text_of(dialog)
     dialog._replace.setChecked(True)
     press(dialog, "Georeference")
     wait(lambda: "2 done" in text_of(dialog))
-    assert results() == ["old plan_georef", "unlisted_georef"]
+    assert results() == ["Köniz 1890_georef", "unlisted_georef"]
 
 
 def test_asking_a_vision_model_only_about_unknown_images(dialog, images, monkeypatch, wait):

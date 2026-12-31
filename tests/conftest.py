@@ -89,8 +89,8 @@ def map_layer(map_file) -> QgsRasterLayer:
 
 @pytest.fixture
 def plan(tmp_path) -> Path:
-    """An old plan of the town, turned by 100 degrees."""
-    return town.save_plan(tmp_path / "old plan.jpg", rotation=100)
+    """An old plan of the town, turned by 100 degrees. Many file names have umlauts or accents, so this one does."""
+    return town.save_plan(tmp_path / "Köniz 1890.jpg", rotation=100)
 
 
 @pytest.fixture

@@ -108,7 +108,7 @@ def test_batch(known_answer, map_layer, plan, tmp_path):
     assert "same name" in outcomes[3].error
     assert progress == sorted(progress)
 
-    assert sorted(file.name for file in folder.iterdir()) == [REPORT, "old plan_georef.points", "old plan_georef.tif"]
+    assert {file.name for file in folder.iterdir()} == {REPORT, "Köniz 1890_georef.points", "Köniz 1890_georef.tif"}
     assert gdal.Open(str(target_of(plan, folder))).GetSpatialRef().GetAuthorityCode(None) == "3857"
     with (folder / REPORT).open(encoding="utf-8-sig", newline="") as file:
         rows = list(csv.DictReader(file))
@@ -128,5 +128,5 @@ def test_report_goes_on_where_it_ended(known_answer, map_layer, plan, tmp_path):
 
 def test_results_next_to_the_images(known_answer, map_layer, plan):
     (outcome,) = run([plan], None, map_layer)
-    assert outcome.target == plan.with_name("old plan_georef.tif")
+    assert outcome.target == plan.with_name("Köniz 1890_georef.tif")
     assert outcome.target.exists()

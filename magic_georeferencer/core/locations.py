@@ -5,10 +5,15 @@ already has, and the GPS position of a photo. What is known this way only has to
 enough for the search in ``aligner.py`` to start from.
 """
 
+import codecs
+import csv
+import io
 import math
 import re
+import sys
+import unicodedata
 from bisect import bisect_left
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path, PureWindowsPath
 from typing import Any, NamedTuple, Optional
 
@@ -20,6 +25,7 @@ from qgis.core import (
     QgsCoordinateTransformContext,
     QgsCsException,
     QgsExifTools,
+    QgsGeometry,
     QgsPointXY,
     QgsProviderRegistry,
     QgsRectangle,
@@ -37,8 +43,10 @@ DEFAULT_WIDTH = 1000.0  # metres that an image is assumed to cover if only its p
 # Columns of tables, in lower case
 LONGITUDE = ("lon", "lng", "long", "longitude", "x", "gps_lon", "center_lon")
 LATITUDE = ("lat", "latitude", "y", "gps_lat", "center_lat")
+OUTLINE = ("wkt", "geometry", "geom")
 WIDTH = ("width_m", "extent_m", "footprint_m", "coverage_m", "width", "extent")
 ROTATION = ("rotation", "heading", "yaw", "bearing", "azimuth")
+NOT_NAMES = {*LONGITUDE, *LATITUDE, *OUTLINE, *WIDTH, *ROTATION}
 
 
 class Location(NamedTuple):
@@ -160,10 +168,10 @@ class _Entry(NamedTuple):
 class Index:
     """The positions of many images: a table, a GPS track or any other vector file.
 
-    Images are found by name, in whichever text column has the names of most of them, with
-    or without folder and extension. Points mark the centre of an image, other geometries
-    its extent. If there is no such name, photos are placed by the time they were taken
-    between the points of a layer with a time column, such as a GPS track.
+    Images are found by name, in whichever column has the names of most of them, with or
+    without folder and extension. Points mark the centre of an image, other geometries its
+    extent. If there is no such name, photos are placed by the time they were taken between
+    the points of a list with times, such as a GPS track.
     """
 
     MAX_GAP = 600  # seconds between a photo and the beginning or end of a track
@@ -174,24 +182,24 @@ class Index:
         """`crs` is assumed for coordinates that come without one, `width` if there is no column for it."""
         self._name, self._crs, self._width = path.name, crs, width
         wanted = {name for image in images for name in _names(image.name)}
-        columns: dict[tuple[int, int], dict[str, _Entry]] = {}  # numbers of layer and column -> image name -> entry
+        columns: dict[tuple[int, str], dict[str, _Entry]] = {}  # layer and column -> name of an image -> entry
         track: list[tuple[float, QgsPointXY, QgsCoordinateReferenceSystem]] = []
-        layers = _open_layers(path)
-        for i, layer in enumerate(layers):
-            names = [field.name().lower() for field in layer.fields()]
-            for feature in layer.getFeatures():
-                if not feature.hasGeometry():
+        has_positions = False
+        for layer, row, geometry, its_crs in _read_list(path):
+            extent = _extent(row, geometry)
+            if extent is None:
+                continue
+            has_positions = True
+            entry = _Entry(extent, its_crs, _first_number(row, WIDTH), _first_number(row, ROTATION))
+            for column, value in row.items():
+                if column in NOT_NAMES:
                     continue
-                extent, values = feature.geometry().boundingBox(), feature.attributes()
-                row = dict(zip(names, values))
-                entry = _Entry(extent, layer.crs(), _first_number(row, WIDTH), _first_number(row, ROTATION))
-                for j, value in enumerate(values):
-                    if isinstance(value, str):
-                        for name in _names(value) & wanted:
-                            columns.setdefault((i, j), {}).setdefault(name, entry)
-                    elif isinstance(value, QDateTime) and value.isValid() and extent.width() == extent.height() == 0:
-                        track.append((_utc_seconds(value), extent.center(), layer.crs()))
-        if not layers:
+                for name in wanted.intersection(_names(str(value))):
+                    columns.setdefault((layer, column), {}).setdefault(name, entry)
+                time = _time(value)
+                if time and extent.width() == extent.height() == 0:
+                    track.append((_utc_seconds(time), extent.center(), its_crs))
+        if not has_positions:
             raise GeoreferencingError(
                 f"There are no positions in {path.name}. A table needs a column with the names of the "
                 "images and the columns “lon” and “lat”."
@@ -201,7 +209,7 @@ class Index:
         self._times = [time for time, _, _ in self._track]
 
     def locate(self, image: Path) -> Optional[Location]:
-        for name in image.name.lower(), image.stem.lower():
+        for name in _names(image.name):
             if name in self._entries:
                 view = self._view(image, self._entries[name])
                 return view and Location(view, f"listed in {self._name}")
@@ -229,20 +237,49 @@ class Index:
         return view_around(extent.center(), crs, image, entry.width or self._width, entry.rotation or 0.0)
 
 
-def _open_layers(path: Path) -> list[QgsVectorLayer]:
-    """All layers with geometry in a vector file."""
-    options = ""
+def _read_list(path: Path) -> Iterator[tuple[int, dict[str, Any], QgsGeometry, QgsCoordinateReferenceSystem]]:
+    """Everything in a table or vector file: number of the layer, attributes with names in lower case, geometry."""
     if path.suffix.lower() in (".csv", ".tsv", ".txt"):
-        options = "".join(
-            f"|option:{key}_POSSIBLE_NAMES={','.join(names)}"
-            for key, names in (("X", LONGITUDE), ("Y", LATITUDE), ("GEOM", ("wkt", "geometry", "geom")))
-        )
-    layers = [
-        QgsVectorLayer(sublayer.uri() + options, sublayer.name(), "ogr")
-        for sublayer in QgsProviderRegistry.instance().querySublayers(str(path))
-        if sublayer.providerKey() == "ogr"
-    ]
-    return [layer for layer in layers if layer.isValid() and layer.isSpatial()]
+        for row in _read_table(path):
+            yield 0, row, QgsGeometry(), QgsCoordinateReferenceSystem()
+        return
+    for i, sublayer in enumerate(QgsProviderRegistry.instance().querySublayers(str(path))):
+        if sublayer.providerKey() == "ogr":
+            layer = QgsVectorLayer(sublayer.uri(), sublayer.name(), "ogr")
+            names = [field.name().lower() for field in layer.fields()]
+            for feature in layer.getFeatures():
+                yield i, dict(zip(names, feature.attributes())), feature.geometry(), layer.crs()
+
+
+def _read_table(path: Path) -> Iterator[dict[str, str]]:
+    """The rows of a text file."""
+    try:
+        text = _decode(path.read_bytes())
+        delimiter = max(",;\t", key=text.partition("\n")[0].count)
+        rows = list(csv.DictReader(io.StringIO(text, newline=None), delimiter=delimiter))
+    except (OSError, csv.Error) as error:
+        raise GeoreferencingError(f"Can't read {path.name}: {error}") from error
+    return ({str(title).strip().lower(): value for title, value in row.items()} for row in rows)
+
+
+def _decode(data: bytes) -> str:
+    """Excel can save texts in all of these ways. If not told otherwise, it uses the encoding of the country."""
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return data.decode("utf-16", errors="replace")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("mbcs" if sys.platform == "win32" else "cp1252", errors="replace")
+
+
+def _extent(row: dict[str, Any], geometry: QgsGeometry) -> Optional[QgsRectangle]:
+    """Where a feature is. The rows of a table have no geometry, but columns with coordinates or an outline."""
+    if geometry.isEmpty():
+        geometry = QgsGeometry.fromWkt(next((str(row[column]) for column in OUTLINE if column in row), ""))
+    if not geometry.isEmpty():
+        return geometry.boundingBox()
+    x, y = _first_number(row, LONGITUDE), _first_number(row, LATITUDE)
+    return None if x is None or y is None else QgsRectangle(x, y, x, y)
 
 
 # --- helpers ---
@@ -260,17 +297,25 @@ def _likely_crs(points: Sequence[QgsPointXY], fallback: QgsCoordinateReferenceSy
     return fallback
 
 
-def _names(text: str) -> set[str]:
+def _names(text: str) -> tuple[str, str]:
     """The names an image goes by: that of its file, with and without the extension."""
-    path = PureWindowsPath(text.strip().lower())  # understands both kinds of slashes
-    return {path.name, path.stem}
+    text = unicodedata.normalize("NFC", text.strip().lower())  # Macs may store letters and accents separately
+    path = PureWindowsPath(text)  # understands both kinds of slashes
+    return path.name, path.stem
 
 
 def _number(value: Any) -> Optional[float]:
     try:
-        return float(value)
-    except (TypeError, ValueError):
+        number = float(str(value).replace(",", "."))
+    except ValueError:
         return None
+    return number if math.isfinite(number) else None
+
+
+def _time(value: Any) -> Optional[QDateTime]:
+    if isinstance(value, str) and ":" in value:
+        value = QDateTime.fromString(value.strip(), Qt.DateFormat.ISODate)
+    return value if isinstance(value, QDateTime) and value.isValid() else None
 
 
 def _first_number(row: dict[str, Any], columns: Sequence[str]) -> Optional[float]:
