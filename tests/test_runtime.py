@@ -93,13 +93,10 @@ def internet(monkeypatch, tmp_path):
     """A folder for the plugin, a very small version of everything it downloads, and a list of what it has."""
     package = io.BytesIO()
     with zipfile.ZipFile(package, "w") as archive:
-        archive.writestr("onnxruntime/__init__.py", "")
-        archive.writestr("onnxruntime/tools/a_very_long_name.py", "")
-    files = {"package": package.getvalue(), "weights": b"weights"}
-    entry = index(*wheels("1.20.1", tag="any"))["files"][0]
-    entry.update(url="package", size=len(files["package"]), hashes={"sha256": hash_of(files["package"])})
-    files[runtime.INDEX_URL] = json.dumps({"files": [entry]}).encode()
-    requests = []
+        for name in "onnxruntime/__init__.py", "onnxruntime/library.so", "onnxruntime/tools/a_very_long_name.py":
+            archive.writestr(name, "content")
+    files, requests = {"weights": b"weights"}, []
+    offer(files, package.getvalue())
 
     def fetch(url, _headers, progress):
         requests.append(url)
@@ -121,6 +118,13 @@ def internet(monkeypatch, tmp_path):
     runtime._load.cache_clear()
 
 
+def offer(files: dict, package: bytes) -> None:
+    """On PyPI."""
+    entry = index(*wheels("1.20.1", tag="any"))["files"][0]
+    entry.update(url="package", size=len(package), hashes={"sha256": hash_of(package)})
+    files.update({"package": package, runtime.INDEX_URL: json.dumps({"files": [entry]}).encode()})
+
+
 def hash_of(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
@@ -138,7 +142,6 @@ def test_install(internet):
     assert [fraction for fraction, _ in progress] == sorted(fraction for fraction, _ in progress)
     assert progress[-1][0] == 1
     assert not left_over.exists()
-    assert not list(runtime.home().rglob("*.part"))
     assert not list(runtime.home().rglob("a_very_long_name.py"))
 
     requests.clear()
@@ -157,6 +160,20 @@ def test_only_what_is_missing_is_downloaded_after_a_failure(internet):
     runtime.install()
     assert requests == ["weights"]
     assert runtime.is_installed()
+
+
+def test_failing_to_unpack(internet):
+    """Files that were unpacked before must not be mistaken for a complete ONNX Runtime."""
+    files, requests = internet
+    good = files["package"]
+    library = good.index(b"onnxruntime/library.so") + len("onnxruntime/library.so")
+    offer(files, good[:library] + good[library:].replace(b"content", b"damaged", 1))
+    with pytest.raises(zipfile.BadZipFile):
+        runtime.install()
+    offer(files, good)
+    requests.clear()
+    runtime.install()
+    assert "package" in requests
 
 
 def test_two_downloads_at_the_same_time(internet, monkeypatch):

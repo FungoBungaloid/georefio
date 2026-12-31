@@ -48,6 +48,7 @@ INDEX_URL = f"https://pypi.org/simple/{PACKAGE}/"
 # and if that is older, importing ONNX Runtime makes QGIS crash.
 WINDOWS_LIMIT = (1, 21)
 GPU_PROVIDERS = ("CUDAExecutionProvider", "DmlExecutionProvider")
+LAST_FILE = "onnxruntime/__init__.py"  # to be unpacked. Without it, there is no package that could be imported.
 
 Progress = Callable[[float, str], None]
 
@@ -100,15 +101,13 @@ def _install(progress: Progress) -> None:
 
     if wheel:
         message = f"Downloading ONNX Runtime ({wheel.size / 1e6:.0f} MB)"
-        _unpack(_download(wheel.url, wheel.sha256, report(message, 0)), _packages_dir())
+        _unpack(_download(wheel.url, wheel.sha256, report(message, 0)))
         logger.info("Unpacked %s to %s", wheel.name, _packages_dir())
     if sizes[1]:
         message = f"Downloading the matching model ({WEIGHTS_SIZE / 1e6:.0f} MB)"
         content = _download(WEIGHTS_URL, WEIGHTS_SHA256, report(message, sizes[0]))
         _model_dir().mkdir(parents=True, exist_ok=True)
-        partial = _model_dir() / (WEIGHTS + ".part")
-        partial.write_bytes(content)
-        partial.replace(_model_dir() / WEIGHTS)
+        (_model_dir() / WEIGHTS).write_bytes(content)  # if this is interrupted, its size shows it
         logger.info("Saved the model to %s", _model_dir())
 
 
@@ -161,9 +160,9 @@ def _model_dir() -> Path:
 
 
 def _runtime_available() -> bool:
-    packages = str(_packages_dir())
-    if packages not in sys.path and (_packages_dir() / "onnxruntime").is_dir():
-        sys.path.append(packages)
+    packages = _packages_dir()
+    if str(packages) not in sys.path and (packages / LAST_FILE).is_file():
+        sys.path.append(str(packages))
         importlib.invalidate_caches()
     return importlib.util.find_spec("onnxruntime") is not None
 
@@ -229,12 +228,9 @@ def _download(url: str, sha256: Optional[str], progress: Callable[[int], None], 
     return content
 
 
-def _unpack(wheel: bytes, target: Path) -> None:
-    partial = target.parent / (target.name + ".part")
-    shutil.rmtree(partial, ignore_errors=True)
+def _unpack(wheel: bytes) -> None:
+    shutil.rmtree(_packages_dir(), ignore_errors=True)  # what is left of an interrupted attempt
     with zipfile.ZipFile(BytesIO(wheel)) as archive:
         # Nothing here needs the tools for developers, and some of their names can be too long for Windows.
         needed = [name for name in archive.namelist() if not name.startswith("onnxruntime/tools/")]
-        archive.extractall(partial, needed)
-    shutil.rmtree(target, ignore_errors=True)
-    partial.rename(target)
+        archive.extractall(_packages_dir(), sorted(needed, key=lambda name: name == LAST_FILE))
