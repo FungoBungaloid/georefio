@@ -85,7 +85,7 @@ The plugin needs to know roughly where each image belongs. It looks in this orde
 1. **In a list** that you choose under *Positions*
 2. **In the image file:** GeoTIFF tags, control points, or a world file. If there is no `.prj` file with it, coordinates
    that can be longitude and latitude are taken as such, others as belonging to the coordinate system of the project.
-3. **In the GPS position** of a photo. For drone photos, newer versions of QGIS also read height and heading. If you
+3. **In the GPS position** of a photo. For drone photos, newer versions of QGIS also read height and direction. If you
    have photographed *paper maps* with a phone, their position is that of the archive. Remove it first, for example with
    [ExifTool](https://exiftool.org): `exiftool -gps:all= *.jpg`
 
