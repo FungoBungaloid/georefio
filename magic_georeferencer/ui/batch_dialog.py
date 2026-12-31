@@ -14,7 +14,7 @@ from qgis.core import (
     QgsRectangle,
     QgsReferencedRectangle,
 )
-from qgis.gui import QgsFileWidget
+from qgis.gui import QgsFileWidget, QgsGui
 from qgis.PyQt.QtCore import QEvent, Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import (
@@ -52,6 +52,8 @@ class BatchDialog(QDialog):
         self.setWindowTitle("Georeference many images")
         self.setAcceptDrops(True)
         self.resize(820, 720)
+        self.setObjectName("MagicGeoreferencerBatchDialog")
+        QgsGui.enableAutoGeometryRestore(self)  # as large as the last time
         self._canvas = iface.mapCanvas()
         self._open_in_panel = open_in_panel
         self._georeferencing = False

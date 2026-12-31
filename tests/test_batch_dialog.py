@@ -140,6 +140,16 @@ def test_removing_images(dialog):
     assert rows(dialog, POSITION) == ["Unknown"]
 
 
+def test_size_is_remembered(dialog, iface):
+    height = dialog.height() + 50
+    dialog.resize(dialog.width(), height)
+    dialog.close()
+    another = BatchDialog(iface, MagicMock())
+    another.show()
+    assert another.height() == height
+    another.unload()
+
+
 def test_useless_list_of_positions(dialog, images, wait):
     useless = images[0].with_name("useless.csv")
     useless.write_text("a,b\n1,2\n")
