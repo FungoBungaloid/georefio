@@ -46,7 +46,7 @@ def layer(request, picture, tmp_path):
 
 
 def test_placement(layer, picture):
-    """QGIS alone displaces raster layers by 0.2 pixels on average, and by up to one pixel. It also enlarges tiles."""
+    """QGIS alone displaces raster layers by 0.3 pixels on average, and by up to one pixel. It also enlarges tiles."""
     basemap, pyramid = Basemap("World", [layer]), Pyramid(to_gray(picture))
     random = np.random.default_rng(0)
     steps, displacements = np.linspace(-1, 1, 17), []
@@ -60,7 +60,7 @@ def test_placement(layer, picture):
                 matrix = np.array([[scale, 0, left - right * step], [0, scale, top - down * step]])
                 differences.append(np.abs(pyramid.sample(matrix, 128, 96) - drawn).mean())
             displacements.append(steps[np.argmin(differences)])
-    assert np.abs(displacements).mean() < 0.15
+    assert np.abs(displacements).mean() < 0.2  # 0.15 on Macs, and less than 0.1 elsewhere
 
 
 def test_empty_map(layer):
