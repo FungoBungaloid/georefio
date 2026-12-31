@@ -39,7 +39,7 @@ from .jobs import Job, JobBox
 from .layers import add_result, find_layers, remove_layers
 from .options import OptionsBox, ReferenceCombo, RememberingCombo, default_crs, setup_box
 from .vision_dialog import VisionDialog
-from .widgets import FileField, accept_files, button, form, row
+from .widgets import FileField, accept_files, button, column, form, row
 
 IMAGE, POSITION, RESULT = range(3)  # columns
 ICONS = {"done": "/mIconSuccess.svg", "please check": "/mIconWarning.svg", "failed": "/mIconCritical.svg"}
@@ -156,8 +156,7 @@ class BatchDialog(QDialog):
             ("Positions", self._index),
             ("Assumed size of images", self._width),
             ("If the position is unknown", self._unknown),
-            ("Match with", self._reference),
-            ("", self._online_hint),
+            ("Match with", column(self._reference, self._online_hint)),
             ("Save to", self._folder),
             ("", row(self._add_layers, self._save_points, self._replace)),
         )
@@ -222,8 +221,8 @@ class BatchDialog(QDialog):
             status, details = "", ""
         item.setIcon(RESULT, QgsApplication.getThemeIcon(ICONS[status]) if status else QIcon())
         item.setText(RESULT, details)
-        for column in POSITION, RESULT:
-            item.setToolTip(column, item.text(column))
+        for cell in POSITION, RESULT:
+            item.setToolTip(cell, item.text(cell))
 
     def _refresh(self) -> None:
         """Show, hide and enable everything according to the current state."""
