@@ -204,12 +204,11 @@ def _platform_tag_matches(tag: str) -> bool:
     if sys.platform == "win32":
         return tag == re.sub(r"\W", "_", sysconfig.get_platform())
     if sys.platform == "darwin":
-        match = re.fullmatch(r"macosx_(\d+)_(\d+)_(\w+)", tag)
-        return (
-            match is not None
-            and _version(match[1], match[2]) <= _version(*platform.mac_ver()[0].split(".")[:2])
-            and match[3] in (platform.machine(), "universal2")
-        )
+        # If QGIS was built for older versions of macOS, all newer ones pretend to be 10.16. But the kernel
+        # doesn't: it has version 20 in macOS 11, 21 in macOS 12, and so on.
+        system = int(platform.release().split(".")[0]) - 9
+        match = re.fullmatch(r"macosx_(\d+)_\d+_(\w+)", tag)
+        return match is not None and int(match[1]) <= system and match[2] in (platform.machine(), "universal2")
     libc, libc_version = platform.libc_ver()
     return libc == "glibc" and any(
         match[3] == platform.machine() and _version(match[1], match[2]) <= _version(*libc_version.split(".")[:2])

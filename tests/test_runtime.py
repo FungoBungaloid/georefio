@@ -67,11 +67,11 @@ def test_windows_gets_a_version_that_does_not_crash_older_releases_of_qgis(monke
     assert runtime.choose_wheel(files).version == (1, 24, 4)
 
 
-@pytest.mark.parametrize(("system", "version"), [("13.6.1", (1, 21, 0)), ("14.0", (1, 24, 0))])
-def test_mac(monkeypatch, system, version):
+@pytest.mark.parametrize(("kernel", "version"), [("22.6.0", (1, 21, 0)), ("23.0.0", (1, 24, 0))])
+def test_mac(monkeypatch, kernel, version):
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(platform, "machine", lambda: "arm64")
-    monkeypatch.setattr(platform, "mac_ver", lambda: (system, ("", "", ""), "arm64"))
+    monkeypatch.setattr(platform, "release", lambda: kernel)
     files = index(
         *wheels("1.21.0", tag="macosx_13_0_universal2"),
         *wheels("1.24.0", tag="macosx_14_0_arm64"),

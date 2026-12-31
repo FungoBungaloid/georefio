@@ -76,9 +76,7 @@ def test_download_in_the_panel(iface, known_answer, monkeypatch, wait):
 def test_nothing_interrupts_the_search_for_images(dialog, images, monkeypatch, wait):
     """Or they would be missing without a word."""
     found = threading.Event()
-    monkeypatch.setattr(
-        "magic_georeferencer.ui.batch_dialog.find_images", lambda paths, check: paths if found.wait(10) else []
-    )
+    monkeypatch.setattr(batch_dialog, "find_images", lambda paths, check: paths if found.wait(10) else [])
     dialog.add([images[0].with_name("late.jpg")])
     assert not dialog._list_buttons.isEnabled()
     assert not dialog._settings.isEnabled()
