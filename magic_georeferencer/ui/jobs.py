@@ -113,11 +113,16 @@ class JobBox(QWidget):
         def listen(signal: pyqtBoundSignal, handler: Callable[[Any], Any]) -> None:
             signal.connect(lambda value: handler(value) if job is self._job else None)
 
+        def fail(error: str) -> None:
+            failed()
+            if error:
+                self.warn(error)
+
         listen(job.progressChanged, lambda percent: self._bar.setValue(int(percent)))
         listen(job.message, self.say)
         listen(job.interim, interim)
         listen(job.succeeded, partial(self._end, done))
-        listen(job.failed, partial(self._end, lambda error: (failed(), self.warn(error))))
+        listen(job.failed, partial(self._end, fail))
         self.say(description)
         self._bar.setValue(0)
         self._progress.show()

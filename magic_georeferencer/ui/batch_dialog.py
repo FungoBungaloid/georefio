@@ -117,7 +117,7 @@ class BatchDialog(QDialog):
             "“lat”, or a vector layer. In GPS tracks, photos are found by the time they were taken.\n"
             "Images that already have a position, such as photos with GPS, don't need to be listed."
         )
-        self._index.fileChanged.connect(self._look_up_positions)
+        self._index.fileChanged.connect(lambda _: self._look_up_positions())
         self._width = QSpinBox()
         self._width.setRange(10, 1_000_000)
         self._width.setGroupSeparatorShown(True)
@@ -167,8 +167,10 @@ class BatchDialog(QDialog):
             self._jobs.run("Looking for images", lambda job: find_images(paths, job.check), self._add_images)
 
     def _add_images(self, images: Sequence[Path]) -> None:
-        if images and not self._items and not self._folder.filePath():
-            self._folder.setFilePath(str(images[0].parent / "georeferenced"))
+        folders = {image.parent for image in images}
+        # Images from several folders may have the same names, so their results are better kept next to them.
+        if len(folders) == 1 and not self._items and not self._folder.filePath():
+            self._folder.setFilePath(str(folders.pop() / "georeferenced"))
         for image in images:
             if image not in self._items:
                 item = self._items[image] = QTreeWidgetItem(self._table, [image.name])
@@ -227,7 +229,7 @@ class BatchDialog(QDialog):
 
     # --- positions ---
 
-    def _look_up_positions(self) -> None:
+    def _look_up_positions(self, then: Callable[[], None] = lambda: None) -> None:
         """Find out what is known about the positions of all images."""
         images, index_path, crs = list(self._items), self._index.filePath(), default_crs()
 
@@ -242,13 +244,14 @@ class BatchDialog(QDialog):
                     locations[image] = None
             return locations
 
+        def done(locations: dict[Path, Optional[Location]]) -> None:
+            self._locations = {image: location or self._answers.get(image) for image, location in locations.items()}
+            self._show_rows()
+            then()
+
         self._locations = {}
         if images:
-            self._jobs.run("Looking up positions", work, self._set_positions)
-
-    def _set_positions(self, locations: dict[Path, Optional[Location]]) -> None:
-        self._locations = {image: location or self._answers.get(image) for image, location in locations.items()}
-        self._show_rows()
+            self._jobs.run("Looking up positions", work, done)
 
     def _location_of(self, image: Path) -> Optional[Location]:
         location = self._locations.get(image)
@@ -285,6 +288,11 @@ class BatchDialog(QDialog):
     # --- georeferencing ---
 
     def _start(self) -> None:
+        """Look up the positions once more, as the list may have been corrected in the meantime, and begin."""
+        self._locked = True
+        self._look_up_positions(then=self._georeference)
+
+    def _georeference(self) -> None:
         images = [image for image in self._items if self._replace.isChecked() or not self._target(image).exists()]
         if not images:
             self._jobs.say("All images have been georeferenced.")

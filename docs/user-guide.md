@@ -122,12 +122,13 @@ quarter to four times the true size.
 
 ### Results
 
-The results get the names of the images with `_georef` at the end. A file called `georeferencing.csv` next to them
-records for each image whether it worked, how well, and if not, why.
+The results get the names of the images with `_georef` at the end. They are all saved to one folder, or next to the
+images if you leave *Save to* empty. That is better if images in several folders have the same names. A file called
+`georeferencing.csv` next to the results records for each image whether it worked, how well, and if not, why.
 
 If you start again, images that have a result already are left out unless you tick *Replace existing results*. So you
-can cancel a large job at any time and continue later. For images that failed or look wrong, *Position by hand…* opens
-the panel, and what you do there counts as the result.
+can cancel a large job at any time and continue later, or correct the list of positions and try again. For images that
+failed or look wrong, *Position by hand…* opens the panel, and what you do there counts as the result.
 
 ### Large jobs
 

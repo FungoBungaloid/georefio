@@ -12,6 +12,7 @@ from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtTest import QTest
 from ui import choose, press, text_of
 
+from magic_georeferencer.core import batch
 from magic_georeferencer.core.aligner import View
 from magic_georeferencer.core.batch import REPORT
 from magic_georeferencer.core.errors import GeoreferencingError
@@ -71,6 +72,17 @@ def test_nothing_interrupts_the_search_for_images(dialog, images, monkeypatch, w
     assert dialog._list_buttons.isEnabled()
 
 
+def test_images_from_several_folders_may_have_the_same_names(iface, plan, wait):
+    another = plan.parent / "another" / plan.name
+    another.parent.mkdir()
+    shutil.copy(plan, another)
+    dialog = BatchDialog(iface, MagicMock())
+    dialog.add([plan.parent])
+    wait(lambda: rows(dialog, POSITION) == ["Unknown", "Unknown"])
+    assert dialog._target(another).parent == another.parent
+    dialog.unload()
+
+
 def test_images_without_a_position_are_left_out(dialog, images, wait):
     press(dialog, "Georeference")
     wait(lambda: "1 done, 1 failed" in text_of(dialog))
@@ -93,7 +105,7 @@ def test_starting_right_after_typing_the_size(dialog, focus, monkeypatch, wait):
         widths.append(location.view.width)
         raise GeoreferencingError("That's enough.")
 
-    monkeypatch.setattr("magic_georeferencer.core.batch.match_image", match_image)
+    monkeypatch.setattr(batch, "match_image", match_image)
     dialog._start_button.setFocusPolicy(focus)
     dialog.activateWindow()
     dialog._width.setFocus()
@@ -113,7 +125,7 @@ def test_searching_the_map_window(dialog, wait):
     assert results() == ["Köniz 1890_georef", "unlisted_georef"]
 
     press(dialog, "Georeference")
-    assert "All images have been georeferenced." in text_of(dialog)
+    wait(lambda: "All images have been georeferenced." in text_of(dialog))
     dialog._replace.setChecked(True)
     press(dialog, "Georeference")
     wait(lambda: "2 done" in text_of(dialog))
@@ -141,23 +153,26 @@ def test_asking_a_vision_model_only_about_unknown_images(dialog, images, monkeyp
     assert asked == images[1:]
 
 
-def test_cancelling(dialog, monkeypatch, wait):
-    started = threading.Event()
+def test_cancelling(dialog, images, monkeypatch, wait):
+    second, match_image = threading.Event(), batch.match_image
 
-    def match_image(image, location, basemaps, network, progress):
-        started.set()
+    def match(image, location, basemaps, network, progress):
+        if image == images[0]:
+            return match_image(image, location, basemaps, network, progress)
+        second.set()
         while True:
             progress(0.1, "Searching")
 
-    monkeypatch.setattr("magic_georeferencer.core.batch.match_image", match_image)
+    monkeypatch.setattr(batch, "match_image", match)
+    choose(dialog, "Search what the map window shows")
     press(dialog, "Georeference")
-    wait(started.is_set)
+    wait(second.is_set)
     dialog.close()  # doesn't stop it
     assert dialog._jobs.busy
     dialog.show()
     press(dialog, "Cancel")
-    wait(lambda: not dialog._jobs.busy)
-    assert rows(dialog, RESULT) == ["", ""]
+    wait(lambda: "1 done. Details" in text_of(dialog))
+    assert rows(dialog, RESULT)[1] == ""
 
 
 def test_correcting_one_by_hand(dialog, images):
@@ -195,3 +210,10 @@ def test_useless_list_of_positions(dialog, images, wait):
     useless.write_text("a,b\n1,2\n")
     dialog._index.setFilePath(str(useless))
     wait(lambda: "⚠ There are no positions in useless.csv" in text_of(dialog))
+    press(dialog, "Georeference")
+    assert "There are no positions" not in text_of(dialog)
+    wait(lambda: "⚠ There are no positions in useless.csv" in text_of(dialog))
+    assert rows(dialog, RESULT) == ["", ""]
+    useless.write_text(f"a,x,y\nKöniz 1890,{MIDDLE[0]},{MIDDLE[1]}\n", encoding="utf-8")
+    press(dialog, "Georeference")  # notices that it has been corrected
+    wait(lambda: "1 done, 1 failed" in text_of(dialog))

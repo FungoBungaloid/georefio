@@ -84,7 +84,7 @@ def georeference_many(
             report(0, "Looking up its position")
             if target in targets:
                 raise GeoreferencingError(
-                    "Another image has the same name. Results saved next to the images don't collide."
+                    "Another image has the same name. Rename one of them, or save the results next to the images."
                 )
             targets.add(target)
             target.parent.mkdir(parents=True, exist_ok=True)
