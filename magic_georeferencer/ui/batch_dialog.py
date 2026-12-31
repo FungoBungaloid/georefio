@@ -51,7 +51,7 @@ class BatchDialog(QDialog):
         super().__init__(iface.mainWindow())
         self.setWindowTitle("Georeference many images")
         self.setAcceptDrops(True)
-        self.resize(820, 720)
+        self.resize(820, 600)  # fits on small screens
         self.setObjectName("MagicGeoreferencerBatchDialog")
         QgsGui.enableAutoGeometryRestore(self)  # as large as the last time
         self._canvas = iface.mapCanvas()
