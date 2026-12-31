@@ -1,6 +1,7 @@
 """The window for many images."""
 
 import math
+import re
 import shutil
 import threading
 from unittest.mock import MagicMock
@@ -8,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 import town
 from qgis.core import QgsProject, QgsRectangle
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import QPoint, Qt
 from qgis.PyQt.QtTest import QTest
 from ui import choose, drop, files, press, text_of
 
@@ -111,14 +112,26 @@ def test_images_from_several_folders_may_have_the_same_names(iface, plan, wait):
 def test_images_without_a_position_are_left_out(dialog, images, wait):
     press(dialog, "Georeference")
     wait(lambda: "1 done, 1 failed" in text_of(dialog))
-    assert "of the image matches Town" in rows(dialog, RESULT)[0]
-    assert rows(dialog, RESULT)[1] == "The position is unknown."
+    done, failed = rows(dialog, RESULT)
+    assert re.match(r"Done: \d+% of the image matches Town\.", done)
+    assert failed == "Failed: The position is unknown."
     assert results() == ["Köniz 1890_georef"]
     folder = images[0].parent / "georeferenced"
     assert sorted(file.name for file in folder.iterdir()) == ["Köniz 1890_georef.tif", REPORT]
 
     press(dialog, "Georeference")  # tries only the other one again
     wait(lambda: "1 failed." in text_of(dialog))
+
+
+def test_a_click_on_the_title_sorts_the_list(dialog, wait):
+    press(dialog, "Georeference")
+    wait(lambda: "1 done, 1 failed" in text_of(dialog))
+    done, failed = rows(dialog, RESULT)
+    header = dialog._table.header()
+    title = QPoint(header.sectionViewportPosition(RESULT) + 20, header.height() // 2)
+    for expected in [failed, done], [done, failed]:
+        QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=title)
+        assert rows(dialog, RESULT) == expected
 
 
 @pytest.mark.parametrize("focus", [Qt.FocusPolicy.StrongFocus, Qt.FocusPolicy.TabFocus])

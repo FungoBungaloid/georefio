@@ -129,8 +129,10 @@ images if you leave *Save to* empty. That is better if images in several folders
 `georeferencing.csv` next to the results records for each image whether it worked, how well, and if not, why.
 
 If you start again, images that have a result already are left out unless you tick *Replace existing results*. So you
-can cancel a large job at any time and continue later, or correct the list of positions and try again. For images that
-failed or look wrong, *Position by hand…* opens the panel, and what you do there counts as the result.
+can cancel a large job at any time and continue later, or correct the list of positions and try again.
+
+A click on the title *Result* brings the images to the top that you should check or that failed. *Position by hand…*
+opens them in the panel, and what you do there counts as the result.
 
 ### Large jobs
 

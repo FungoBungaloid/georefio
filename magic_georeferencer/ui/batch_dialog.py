@@ -74,6 +74,9 @@ class BatchDialog(QDialog):
         self._table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self._table.setColumnWidth(IMAGE, 220)
         self._table.setColumnWidth(POSITION, 220)
+        self._table.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)  # until the user clicks on a title
+        self._table.headerItem().setData(RESULT, Qt.ItemDataRole.InitialSortOrderRole, 1)  # “Please check” comes first
+        self._table.setSortingEnabled(True)
         self._table.itemSelectionChanged.connect(self._refresh)
         self._table.itemDoubleClicked.connect(lambda item, _column: self._show_on_map(self._image_of(item)))
         self._remove_button = button("Remove", self._remove_selected, "Take the selected images off the list")
@@ -344,7 +347,7 @@ class BatchDialog(QDialog):
     def _take(self, asked_model: bool, outcome: Outcome) -> None:
         """Show what has become of one image."""
         image, target, location, solution, error = outcome
-        self._outcomes[image] = outcome.status, error or solution.describe()
+        self._outcomes[image] = outcome.status, f"{outcome.status.capitalize()}: {error or solution.describe()}"
         if asked_model and location and not self._locations.get(image):
             self._locations[image] = self._answers[image] = location
         if (solution and self._add_layers.isChecked()) or target in self._hidden:
