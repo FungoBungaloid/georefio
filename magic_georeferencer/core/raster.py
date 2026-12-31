@@ -72,7 +72,7 @@ def write_georeferenced(
     problem, image = f"Can't write {target}", _with_plain_colors(open_raster(source))
     if image.RasterCount - _has_alpha(image) not in (1, 3) or image.GetRasterBand(1).DataType != gdal.GDT_Byte:
         compression = "lossless"  # JPEG can't store such images, and GDAL would write an empty one
-    size = np.array([image.RasterXSize, image.RasterYSize])
+    size = np.array([image.RasterXSize, image.RasterYSize], float)  # the number of pixels can exceed 32 bits
     pixel = _pixel_size(transform, size)
     placed = _call(
         problem, gdal.Translate, "", image, format="VRT", outputSRS=crs_wkt, GCPs=_control_grid(transform, size)
