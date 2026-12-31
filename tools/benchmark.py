@@ -143,8 +143,12 @@ def picture_of(name: str, source: TileSource) -> Path:
     """What an online map shows of a place, as a georeferenced file."""
     file, area = CACHE / f"{name}, {source.name}.png", area_of(PLACES[name])
     if not file.exists():
+        picture = source.basemap().render(area)
+        assert np.ptp(picture[..., :3]) > 8, f"{source.name} can't be reached"
         CACHE.mkdir(exist_ok=True)
-        array_to_image(source.basemap().render(area)).save(str(file))
+        unfinished = file.with_suffix(".part")  # renamed when complete, as this can be interrupted
+        array_to_image(picture).save(str(unfinished), "PNG")
+        unfinished.replace(file)
     size = area.pixel_size
     world_file = size, 0, 0, -size, area.left + size / 2, area.top - size / 2  # the last two: centre of the first pixel
     file.with_suffix(".pgw").write_text("\n".join(map(str, world_file)))

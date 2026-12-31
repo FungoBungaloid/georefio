@@ -173,11 +173,18 @@ def match_image(
     pixels = read_image(image, READ_SIZE)
     gray = to_gray(pixels)
     gray[pixels[..., 3] == 0] = BACKGROUND
+    progress(0, "Loading the map")
     suitable = [basemap for basemap in basemaps if basemap.kind == location.reference] or basemaps
-    names = " or ".join(basemap.name for basemap in suitable)
+    # If a server can't be reached, the other map will do. Trying again and again would take forever.
+    visible = [basemap for basemap in suitable if not basemap.is_empty(location.view)]
+    if not visible:
+        raise GeoreferencingError(
+            "The reference map is empty here. Does it cover this place? Online maps also need an internet connection."
+        )
+    names = " or ".join(basemap.name for basemap in visible)
     logger.info("Matching %s (%d x %d pixels) with %s: %s", image, *size, names, location)
-    points, index = Aligner(network, gray, [basemap.render for basemap in suitable], progress).align(location.view)
-    basemap = suitable[index]
+    points, index = Aligner(network, gray, [basemap.render for basemap in visible], progress).align(location.view)
+    basemap = visible[index]
     return Match(
         image,
         size,

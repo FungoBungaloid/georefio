@@ -12,7 +12,7 @@ from magic_georeferencer.core.aligner import Points, View
 from magic_georeferencer.core.basemaps import Basemap, matching_crs
 from magic_georeferencer.core.batch import REPORT, find_images, georeference_many, target_of
 from magic_georeferencer.core.errors import GeoreferencingError
-from magic_georeferencer.core.georeferencer import Match, Options
+from magic_georeferencer.core.georeferencer import Match, Options, match_image
 from magic_georeferencer.core.locations import Location
 from magic_georeferencer.core.transforms import TRANSFORMS
 
@@ -60,6 +60,11 @@ def test_coordinate_system_of_another_place(match):
         assert "doesn't cover this place" in str(error)
     else:
         assert np.isfinite(solution.coordinates).all()
+
+
+def test_empty_map(map_layer, plan):
+    with pytest.raises(GeoreferencingError, match="The reference map is empty here"):
+        match_image(plan, SOMEWHERE, [Basemap("Town", [map_layer])], network=None)
 
 
 def test_control_points_for_the_georeferencer(match, tmp_path):

@@ -1,6 +1,7 @@
 """The maps that images are matched with, rendered by QGIS."""
 
 import json
+import logging
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple, Optional
@@ -20,8 +21,9 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QSize, Qt, QThread
 from qgis.PyQt.QtGui import QImage, QPainter
 
-from .aligner import Window
-from .errors import GeoreferencingError
+from .aligner import MARGIN, SIZE, View, Window
+
+logger = logging.getLogger(__name__)
 
 TILE_SOURCES = Path(__file__).parent.parent / "config" / "tile_sources.json"
 DPI = 96  # tiles are made for this resolution
@@ -104,6 +106,15 @@ class Basemap:
         for layer in self._layers:
             layer.moveToThread(thread)
 
+    def is_empty(self, view: View) -> bool:
+        """Whether there is nothing to see where the search will start."""
+        x, y = view.width * MARGIN / 2, view.height * MARGIN / 2
+        pixels = self.render(Window.covering(view.x - x, view.y - y, view.x + x, view.y + y, SIZE))
+        if np.ptp(pixels[..., :3], axis=(0, 1)).max() > 8:
+            return False
+        logger.warning("%s is empty here. Does it cover this place, and can its server be reached?", self.name)
+        return True
+
     def render(self, window: Window) -> np.ndarray:
         """Draw part of the map as uint8 [height, width, 4]."""
         self._move_layers(QThread.currentThread())
@@ -125,7 +136,7 @@ class Basemap:
         painter = QPainter(image)
         QgsMapRendererCustomPainterJob(settings, painter).renderSynchronously()
         painter.end()
-        pixels = image_to_array(
+        return image_to_array(
             image.scaled(
                 window.width,
                 window.height,
@@ -133,12 +144,6 @@ class Basemap:
                 Qt.TransformationMode.SmoothTransformation,
             )
         )
-        if np.ptp(pixels[..., :3], axis=(0, 1)).max() < 8:
-            raise GeoreferencingError(
-                f"The reference map ({self.name}) is empty here. Does it cover this place? "
-                "Online maps also need an internet connection."
-            )
-        return pixels
 
 
 def _is_tiled(layer: QgsMapLayer) -> bool:

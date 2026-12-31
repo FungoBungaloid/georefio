@@ -7,9 +7,8 @@ import pytest
 from qgis.core import QgsProject, QgsRasterLayer
 from qgis.PyQt.QtCore import Qt
 
-from magic_georeferencer.core.aligner import Window
+from magic_georeferencer.core.aligner import View, Window
 from magic_georeferencer.core.basemaps import Basemap, TileSource, array_to_image, matching_crs
-from magic_georeferencer.core.errors import GeoreferencingError
 from magic_georeferencer.core.imaging import Pyramid, to_gray
 from magic_georeferencer.core.raster import read_image
 
@@ -62,8 +61,9 @@ def test_placement(layer, picture):
 
 
 def test_empty_map(layer):
-    with pytest.raises(GeoreferencingError, match=r"The reference map \(World\) is empty here"):
-        Basemap("World", [layer]).render(Window(WORLD, 0, PIXEL, 128, 96))
+    basemap = Basemap("World", [layer])
+    assert not basemap.is_empty(View(0, 0, 3 * WORLD, 3 * WORLD))
+    assert basemap.is_empty(View(4 * WORLD, 0, 3 * WORLD, 3 * WORLD))
 
 
 def test_layers_are_deleted_along_with_the_map(layer):

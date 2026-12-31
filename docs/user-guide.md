@@ -212,7 +212,8 @@ qgis_process help magic_georeferencer:georeference
 **The result is off in some places.** Look at the matches: where there are none, it is only a guess. If there are
 matches everywhere, *Thin plate spline* may follow them better.
 
-**“The reference map … is empty here.”** The chosen layer doesn't cover this place, or QGIS can't reach the map server.
+**“The reference map is empty here.”** The chosen layer doesn't cover this place, or QGIS can't reach the map server. If
+*Loading the map* takes minutes, a server doesn't answer, for example because of a firewall. Then choose another map.
 
 **The download fails.** It uses the network settings of QGIS (*Settings > Options > Network*), including the proxy. For
 a computer without internet access, do the download on another one with the same system and version of QGIS. Then copy
