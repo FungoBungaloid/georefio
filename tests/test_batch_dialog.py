@@ -18,6 +18,7 @@ from magic_georeferencer.core.aligner import View
 from magic_georeferencer.core.batch import REPORT
 from magic_georeferencer.core.errors import GeoreferencingError
 from magic_georeferencer.core.locations import Location
+from magic_georeferencer.ui import batch_dialog
 from magic_georeferencer.ui.batch_dialog import POSITION, RESULT, BatchDialog, VisionDialog
 
 MIDDLE = town.LEFT + town.SIZE / 2, town.TOP - town.SIZE / 2
@@ -199,6 +200,14 @@ def test_declining_to_ask_a_vision_model(dialog, monkeypatch, wait):
     wait(lambda: ask.called and dialog._settings.isEnabled())
     assert not dialog._jobs.busy
     assert rows(dialog, RESULT) == ["", ""]
+
+
+def test_online_maps_are_not_for_large_jobs(dialog, monkeypatch):
+    monkeypatch.setattr(batch_dialog, "MANY", 1)
+    choose(dialog, "Best online map")
+    assert "Online maps aren't made for so many images" in text_of(dialog)
+    choose(dialog, "Layer: Town")
+    assert "Online maps aren't made for so many images" not in text_of(dialog)
 
 
 def test_cancelling(dialog, images, monkeypatch, wait):

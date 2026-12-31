@@ -22,6 +22,7 @@ from qgis.PyQt.QtWidgets import (
     QCheckBox,
     QDialog,
     QFileDialog,
+    QLabel,
     QSpinBox,
     QTreeWidget,
     QTreeWidgetItem,
@@ -42,6 +43,7 @@ from .widgets import FileField, accept_files, button, form, row
 
 IMAGE, POSITION, RESULT = range(3)  # columns
 ICONS = {"done": "/mIconSuccess.svg", "please check": "/mIconWarning.svg", "failed": "/mIconCritical.svg"}
+MANY = 100  # images. Each one takes hundreds of tiles, and OpenStreetMap doesn't want its servers to be used heavily.
 
 
 class BatchDialog(QDialog):
@@ -139,6 +141,8 @@ class BatchDialog(QDialog):
             },
         )
         self._reference = ReferenceCombo(self._canvas)
+        self._reference.activated.connect(lambda: self._refresh())
+        self._online_hint = QLabel("Online maps aren't made for so many images. Better choose a layer of your own.")
         self._folder = FileField()
         self._folder.setStorageMode(QgsFileWidget.StorageMode.GetDirectory)
         self._folder.lineEdit().setPlaceholderText("Next to the images")
@@ -153,6 +157,7 @@ class BatchDialog(QDialog):
             ("Assumed size of images", self._width),
             ("If the position is unknown", self._unknown),
             ("Match with", self._reference),
+            ("", self._online_hint),
             ("Save to", self._folder),
             ("", row(self._add_layers, self._save_points, self._replace)),
         )
@@ -228,6 +233,7 @@ class BatchDialog(QDialog):
         self._setup_box.setEnabled(not self._jobs.busy)
         for widget in self._list_buttons, self._settings, self._options:
             widget.setEnabled(not self._locked)
+        self._online_hint.setVisible(len(self._items) > MANY and self._reference.is_online())
         self._remove_button.setEnabled(bool(self._table.selectedItems()))
         self._panel_button.setEnabled(installed and self._selected_image() is not None)
         self._start_button.setEnabled(installed and bool(self._items) and not self._jobs.busy)

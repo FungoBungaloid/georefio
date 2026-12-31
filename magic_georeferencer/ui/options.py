@@ -59,6 +59,9 @@ class ReferenceCombo(RememberingCombo):
         self.set_choices(self._choices(), self.currentData())  # layers may have come or gone
         super().showPopup()
 
+    def is_online(self) -> bool:
+        return self.currentData() in {"automatic", *tile_sources()}
+
     def basemaps(self, images: Collection[Path]) -> list[Basemap]:
         """What to match these images with, which is not what the plugin has made of them earlier."""
         choice = self.currentData()

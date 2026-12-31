@@ -139,9 +139,9 @@ opens them in the panel, and what you do there counts as the result.
 ### Large jobs
 
 Matching one image takes between 30 and 200 tiles of an online map. The servers of OpenStreetMap are paid for by
-donations, and [their rules](https://operations.osmfoundation.org/policies/tiles/) don't allow heavy use. For hundreds
-of images, please match with a layer of your own: a map service that you may use for this purpose, or a map that is
-stored on your computer.
+donations, and [their rules](https://operations.osmfoundation.org/policies/tiles/) don't allow heavy use. If there are
+more than 100 images, the window reminds you of that. Then please match with a layer of your own: a map service that you
+may use for this purpose, or a map that is stored on your computer.
 
 ## Asking a vision model
 
