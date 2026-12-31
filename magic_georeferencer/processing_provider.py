@@ -141,9 +141,10 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
         layer = self.parameterAsRasterLayer(parameters, self.IMAGE, context)
         if layer is None:
             raise QgsProcessingException(self.invalidRasterError(parameters, self.IMAGE))
-        self._image = Path(
-            QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source()).get("path") or ""
-        )
+        path = QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source()).get("path")
+        if not path:
+            raise QgsProcessingException(f"{layer.name()} is not an image file.")
+        self._image = Path(path)
         layers = self.parameterAsLayerList(parameters, self.LAYERS, context)
         if layers:
             self._basemaps = [

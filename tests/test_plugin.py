@@ -169,6 +169,10 @@ def test_algorithm_needs_a_position(plugin, plan, map_layer, tmp_path):
     assert "The position of the image is unknown" in run(plan, tmp_path, LAYERS=[map_layer])
 
 
+def test_algorithm_needs_an_image_file(plugin, plan, tmp_path):
+    assert "is not an image file" in run(plan, tmp_path, IMAGE=automatic_sources()[0].layer())
+
+
 def test_help(plugin):
     guide = (FOLDER.parent / "docs" / "user-guide.md").read_text(encoding="utf-8")
     for name in "georeference", "download":
