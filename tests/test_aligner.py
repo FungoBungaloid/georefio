@@ -45,8 +45,8 @@ class MapPart(NamedTuple):
 class Image:
     """Takes the place of a Pyramid."""
 
-    def __init__(self, truth: Place, legible: tuple[float, float]):
-        self.truth, self.legible, (self.width, self.height) = truth, legible, SIZE
+    def __init__(self, truth: Place, legible: tuple[float, float], size: np.ndarray):
+        self.truth, self.legible, (self.width, self.height) = truth, legible, size
 
     def sample(self, matrix: np.ndarray, width: int, height: int) -> ImagePart:
         drawn = self.width / np.linalg.norm(matrix[:, 0])
@@ -101,12 +101,20 @@ def placed(rotation: float = 0, units: float = 2, centre: tuple = (0, 0)) -> Pla
     return place
 
 
-def align(truth, view=VIEW, renders=(MapPart,), progress=lambda fraction, message: None, corners=CORNERS, legible=ANY):
-    """Align the image, and return the worst error at its corners in pixels, and which map was used."""
+def align(
+    truth,
+    view=VIEW,
+    renders=(MapPart,),
+    progress=lambda fraction, message: None,
+    corners=CORNERS,
+    legible=ANY,
+    size=SIZE,
+):
+    """Align the image, and return the worst error at its corners in units of two metres, and which map was used."""
     aligner = Aligner(Oracle(), np.zeros((64, 64), np.uint8), renders, progress)
-    aligner.image, aligner.size = Image(truth, legible), SIZE
+    aligner.image, aligner.size = Image(truth, legible, size), size
     points, reference = aligner.align(view)
-    transform = TRANSFORMS[best_kind(points.pixels, points.coordinates, SIZE)](points.pixels, points.coordinates)
+    transform = TRANSFORMS[best_kind(points.pixels, points.coordinates, size)](points.pixels, points.coordinates)
     return transform.residuals(corners, truth(corners)).max() / 2, reference
 
 
@@ -183,6 +191,12 @@ def test_follows_distortions():
         return placed()(pixels) + 60 * np.column_stack([x * y, x * x])
 
     assert align(bent)[0] < 3
+
+
+def test_large_images_are_matched_in_parts():
+    """This is more precise. If they were matched only as a whole, the error would be 0.1."""
+    error, _ = align(lambda pixels: placed()(pixels / 5), size=5 * SIZE, corners=5 * CORNERS)
+    assert error < 0.05
 
 
 def test_photo_of_a_map_on_a_table():
