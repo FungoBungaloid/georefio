@@ -6,7 +6,8 @@ import numpy as np
 
 from .transforms import TRANSFORMS, Similarity, Transform
 
-BLOCKS = 10  # the image is divided into this many blocks along each side
+BLOCKS = 10  # the image is divided into this many blocks along each side, to see how much of it agrees, ...
+PARTS = 5  # ... and into this many parts, to see how well a transformation predicts one from the others
 
 
 def block_weights(points: np.ndarray, size: np.ndarray) -> np.ndarray:
@@ -15,9 +16,14 @@ def block_weights(points: np.ndarray, size: np.ndarray) -> np.ndarray:
     Matches cluster where there is a lot to see. Weighted like this, what counts is how
     much of the image agrees rather than how many matches do.
     """
-    column, row = np.clip(points / size * BLOCKS, 0, BLOCKS - 1).astype(int).T
-    block = row * BLOCKS + column
-    return 1.0 / np.bincount(block, minlength=BLOCKS * BLOCKS)[block]
+    block = _cell(points, size, BLOCKS)
+    return 1.0 / np.bincount(block)[block]
+
+
+def _cell(points: np.ndarray, size: np.ndarray, count: int) -> np.ndarray:
+    """In which cell each point is if the image is divided into `count` cells along each side."""
+    column, row = np.clip(points / size * count, 0, count - 1).astype(int).T
+    return row * count + column
 
 
 def find_similarity(
@@ -74,20 +80,36 @@ def fit_robust(
     return transform, mask
 
 
-def held_out_error(kind: str, src: np.ndarray, dst: np.ndarray, size: np.ndarray) -> float:
-    """Root mean square distance from the transformation to matches that were left out of the fit.
+def held_out_residuals(kind: str, src: np.ndarray, dst: np.ndarray, size: np.ndarray) -> np.ndarray:
+    """Vectors from the matches to where the transformation puts them if they are left out of the fit.
 
     Whole parts of the image are left out at a time. This shows how well a transformation
     bridges gaps between matches, rather than how closely it follows single ones.
     """
-    column, row = np.clip(src / size * 5, 0, 4).astype(int).T
-    fold = (column + 2 * row) % 5  # one part from each row and column, a knight's move apart
-    squared = np.zeros(len(src))
-    for test in (fold == f for f in range(5)):
-        if (~test).sum() < 1.5 * TRANSFORMS[kind].min_points:
-            return np.inf
-        squared[test] = TRANSFORMS[kind](src[~test], dst[~test]).residuals(src[test], dst[test]) ** 2
+    row, column = np.divmod(_cell(src, size, PARTS), PARTS)
+    fold = (column + 2 * row) % PARTS  # one part from each row and column, a knight's move apart
+    residuals = np.full(src.shape, np.inf)
+    for test in (fold == f for f in range(PARTS)):
+        if (~test).sum() >= 1.5 * TRANSFORMS[kind].min_points:
+            residuals[test] = TRANSFORMS[kind](src[~test], dst[~test])(src[test]) - dst[test]
+    return residuals
+
+
+def held_out_error(kind: str, src: np.ndarray, dst: np.ndarray, size: np.ndarray) -> float:
+    """Typical distance (root mean square) from the transformation to single matches."""
+    squared = (held_out_residuals(kind, src, dst, size) ** 2).sum(axis=1)
     return float(np.sqrt(np.average(squared, weights=block_weights(src, size))))
+
+
+def deviation(kind: str, src: np.ndarray, dst: np.ndarray, size: np.ndarray) -> float:
+    """Typical distance between image and map after the transformation.
+
+    Single matches are far less precise than what hundreds of them result in. So those in the same part of the image
+    are averaged first.
+    """
+    residuals, part = held_out_residuals(kind, src, dst, size), _cell(src, size, PARTS)
+    means = np.array([residuals[part == p].mean(axis=0) for p in np.unique(part)])
+    return float(np.sqrt((means**2).sum(axis=1).mean()))
 
 
 def are_few(points: np.ndarray, size: np.ndarray) -> bool:

@@ -31,7 +31,7 @@ from .errors import GeoreferencingError
 from .imaging import BACKGROUND, to_gray
 from .locations import Location
 from .raster import image_size, read_image, write_georeferenced
-from .robust import BLOCKS, best_kind, block_weights, held_out_error
+from .robust import BLOCKS, best_kind, block_weights, deviation
 from .transforms import TRANSFORMS, Projective, Transform
 
 logger = logging.getLogger(__name__)
@@ -100,7 +100,7 @@ class Match:
             coordinates,
             transform,
             coverage=float(block_weights(pixels, self.size).sum() / BLOCKS**2),
-            error=float(held_out_error(kind, pixels, weighted, self.size) / units_per_pixel),
+            deviation=float(deviation(kind, pixels, weighted, self.size) / units_per_pixel),
             pixel_size=float(metres_per_pixel),
         )
 
@@ -125,7 +125,7 @@ class Solution:
     coordinates: np.ndarray  # of the matched points, in `crs`
     transform: Transform
     coverage: float  # part of the image (0-1) with matches that agree with the transformation
-    error: float  # typical distance between matches and transformation, in image pixels
+    deviation: float  # typical distance between image and map after the transformation, in image pixels
     pixel_size: float  # metres on the ground
 
     # In tests with 24 maps and photos, no result above this was wrong.
@@ -138,7 +138,8 @@ class Solution:
     def describe(self) -> str:
         return (
             f"{self.coverage:.0%} of the image matches {self.match.basemap}. Average deviation: "
-            f"{_metres(self.error * self.pixel_size)} ({self.error:.1f} pixels), {len(self.coordinates)} matches. "
+            f"{_metres(self.deviation * self.pixel_size)} ({self.deviation:.1f} pixels), "
+            f"{len(self.coordinates)} matches. "
             f"Transformation: {self.transform.label}."
         )
 

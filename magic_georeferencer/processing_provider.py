@@ -134,7 +134,7 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
             self.addParameter(parameter)
         self.addOutput(QgsProcessingOutputNumber(self.MATCHES, "Number of matches"))
         self.addOutput(QgsProcessingOutputNumber(self.COVERAGE, "Part of the image with matches (0-1)"))
-        self.addOutput(QgsProcessingOutputNumber(self.DEVIATION, "Average deviation of the matches (metres)"))
+        self.addOutput(QgsProcessingOutputNumber(self.DEVIATION, "Average deviation from the reference map (metres)"))
 
     def prepareAlgorithm(self, parameters, context, _feedback) -> bool:
         """Collect everything that belongs to the main thread."""
@@ -193,7 +193,7 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
                 self.POINTS: points,
                 self.MATCHES: len(solution.coordinates),
                 self.COVERAGE: solution.coverage,
-                self.DEVIATION: solution.error * solution.pixel_size,
+                self.DEVIATION: solution.deviation * solution.pixel_size,
             }
 
         try:

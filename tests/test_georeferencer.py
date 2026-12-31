@@ -36,10 +36,19 @@ def test_solution(match, crs):
     solution = match.solve(QgsCoordinateReferenceSystem(crs))
     assert solution.transform.kind == "similarity"  # also in degrees, though these distort shapes
     assert solution.pixel_size == pytest.approx(2 * np.cos(np.radians(46.95)), rel=0.01)  # Web Mercator exaggerates
-    assert solution.error == pytest.approx(np.sqrt(2) * 4 / 2, rel=0.1)  # 4 m in each direction, 2 m per pixel
     assert solution.coverage > 0.9
     assert solution.reliable
     assert "500 matches" in solution.describe()
+
+
+@pytest.mark.parametrize("crs", ["EPSG:32632", "EPSG:4326"])
+def test_deviation(match, crs):
+    """What counts is how far parts of the image are off, not how much single matches scatter."""
+    crs = QgsCoordinateReferenceSystem(crs)
+    assert match.solve(crs).deviation < 1  # pixel, while single matches are off by three
+    column, row = (match.points.pixels // (200, 140)).T
+    match.points.coordinates[:, 0] += 12 * (-1) ** (column + row)  # metres to the left or right: 6 pixels
+    assert match.solve(crs).deviation == pytest.approx(6, rel=0.1)
 
 
 @pytest.mark.parametrize("kind", TRANSFORMS)

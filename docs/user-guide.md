@@ -25,7 +25,8 @@
    appear up to twice too large or too small. If it lies on its side, turn it with ↺ and ↻. That isn't necessary, but
    saves time. If the image comes with a position, such as the GPS position of a photo, *Go there* does this step for
    you.
-4. **Press *Georeference*.** This takes between ten seconds and two minutes, and QGIS stays usable meanwhile.
+4. **Press *Georeference*.** This takes ten seconds in easy cases and a few minutes in hard ones. QGIS stays usable
+   meanwhile.
 
 *Match with* determines what the image is compared to:
 
@@ -53,14 +54,14 @@ zoom quickly even in large scans.
 
 ![The georeferenced map with its matches](images/matches.jpg)
 
-The panel tells you what the result is based on, for example: *98% of the image matches OpenStreetMap. Average
-deviation: 89 m (12.5 pixels), 833 matches.*
+The panel tells you what the result is based on, for example: *96% of the image matches OpenStreetMap. Average
+deviation: 28 m (3.9 pixels), 815 matches.*
 
 - **How much of the image matches** is the best sign of a good result. Above 60%, the plugin says *Done*. Below, it asks
   you to check: the result can still be right, but parts without matches may be off. Wide margins count as such parts,
   too, and so does the table in a photo of a paper map.
-- **The average deviation** is the distance between the matches and the fitted transformation. For an old map, this is
-  mostly the accuracy of the old survey.
+- **The average deviation** is how far image and map typically are apart now. Single matches are less precise, but there
+  are hundreds of them. For old maps, this also shows how accurate the old survey was.
 
 Then look for yourself: fade the result in and out with the *Opacity* slider, and see where the matches are with *Show
 matches*. If you aren't satisfied:
@@ -138,7 +139,7 @@ opens them in the panel, and what you do there counts as the result.
 
 ### Large jobs
 
-Matching one image takes between 30 and 200 tiles of an online map. The servers of OpenStreetMap are paid for by
+Matching one image takes between 40 and 600 tiles of online maps. The servers of OpenStreetMap are paid for by
 donations, and [their rules](https://operations.osmfoundation.org/policies/tiles/) don't allow heavy use. If there are
 more than 100 images, the window reminds you of that. Then please match with a layer of your own: a map service that you
 may use for this purpose, or a map that is stored on your computer.
@@ -228,9 +229,9 @@ without internet access, do the download on another one with the same system and
 `magic_georeferencer` from the user profile (*Settings > User Profiles > Open Active Profile Folder*) to the same place
 on the other computer.
 
-**It is slow.** Matching takes all the power of the processor for up to two minutes. It is quicker if the image lies the
-right way round from the start, and with only one reference map. On Windows, *Options* has a switch for using the
-graphics card. This is experimental: if the card gives wrong results, the plugin goes back to the processor.
+**It is slow.** Matching takes all the power of the processor, for a few minutes in hard cases. It is quicker if the
+image lies the right way round from the start, and with only one reference map. On Windows, *Options* has a switch for
+using the graphics card. This is experimental: if the card gives wrong results, the plugin goes back to the processor.
 
 **You have used version 1 of the plugin.** It installed several gigabytes of Python packages that are no longer needed,
 and a version of NumPy that can break other plugins. To get rid of them, open the *OSGeo4W Shell* on Windows, or a

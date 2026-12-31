@@ -125,8 +125,8 @@ def _add_to_report(file: Path, outcome: Outcome) -> None:
         "matched with": solution.match.basemap if solution else "",
         "matches": len(solution.coordinates) if solution else "",
         "covered part of the image": f"{solution.coverage:.2f}" if solution else "",
-        "deviation in pixels": f"{solution.error:.2f}" if solution else "",
-        "deviation in metres": f"{solution.error * solution.pixel_size:.2f}" if solution else "",
+        "deviation in pixels": f"{solution.deviation:.2f}" if solution else "",
+        "deviation in metres": f"{solution.deviation * solution.pixel_size:.2f}" if solution else "",
         "transformation": solution.transform.kind if solution else "",
         "coordinate system": solution.crs.authid() if solution else "",
     }
