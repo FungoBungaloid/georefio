@@ -51,6 +51,7 @@ def add_matches(solution: Solution) -> QgsMapLayer:
     """Show where on the map the image matches."""
     image = solution.match.image
     layer = QgsVectorLayer("Point", f"Matches of {image.name}", "memory")
+    layer.setCustomProperty("skipMemoryLayersCheck", 1)  # or QGIS warns of losing it when it is closed
     layer.setCrs(solution.crs)
     features = []
     for x, y in solution.coordinates.tolist():
