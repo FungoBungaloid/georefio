@@ -81,7 +81,12 @@ along, and QGIS crashes as soon as it is imported.
 shapes. The final transformation is fitted in the coordinate system of the result.
 
 **Reference maps are drawn four times too large**, and scaled down. QGIS displaces raster layers by up to one pixel, and
-the plugin is more precise than that.
+the plugin is more precise than that. The resolution (DPI) is only three times as high, because QGIS picks the tiles of
+online maps by it. Otherwise it often takes coarse ones and enlarges them, and many images aren't found on such maps.
+
+**The network sees pictures of several sizes.** Which one is best can't be foreseen. A map sheet from 1893 and today's
+aerial imagery had 312 correct matches in pictures of 704 pixels, but only 10 with 832, the size at which the network
+was trained. With other images, it is the other way round. So both are tried, and searching uses even larger ones.
 
 **GDAL gets a grid of control points** instead of the matches, because it can't be handed a transformation. It
 reproduces ours from them.
@@ -97,16 +102,20 @@ Import Qt from `qgis.PyQt`, and write enums in full, such as `Qt.Orientation.Hor
 
 ## Measuring quality
 
-How well images are found can't be seen from the tests, nor from a few examples. `tools/benchmark.py` cuts images out of
-old maps and aerial photos on the web, expects them in more or less wrong places, and compares the results with the
-truth. Please use it before and after every change to the matching. All of it takes some hours, but words select a part:
+How well images are found can't be seen from the tests, nor from a few examples. `tools/benchmark.py` takes old maps and
+aerial photos from the web, expects them in more or less wrong places, and compares the results with the truth. Please
+use it before and after every change to the matching. All of it takes many hours, but words select a part:
 
 ```bash
 micromamba run -n qgis python tools/benchmark.py tuning rough
 ```
 
-There are two groups of images. Improve the matching with those called `tuning`. In the end, `control` shows whether it
-has also become better for images that you haven't looked at.
+Some images are cut out of larger maps, and matched with stored pictures of today's online maps. The others are complete
+sheets, with margins and legends. For these, the online maps are drawn as in the plugin. So only the word `sheet` shows
+whether it is better to draw them in another way.
+
+Improve the matching with the images called `tuning`. In the end, those called `control` show whether it has also become
+better for images that you haven't looked at.
 
 ## Releasing a version
 

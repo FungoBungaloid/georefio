@@ -18,6 +18,7 @@ VIEW = View(0, 0, 2400, 1800)  # 2 m per pixel
 
 
 Place = Callable[[np.ndarray], np.ndarray]  # from pixels of the image to the map
+ANY = (0, np.inf)
 
 
 class ImagePart(NamedTuple):
@@ -27,6 +28,8 @@ class ImagePart(NamedTuple):
     truth: Place
     width: int
     height: int
+    drawn: float  # width of the whole image in this picture
+    legible: tuple[float, float]  # the least and the greatest width at which something can be recognized
     ndim = 2
 
 
@@ -42,11 +45,14 @@ class MapPart(NamedTuple):
 class Image:
     """Takes the place of a Pyramid."""
 
-    def __init__(self, truth: Place):
-        self.truth, (self.width, self.height) = truth, SIZE
+    def __init__(self, truth: Place, legible: tuple[float, float]):
+        self.truth, self.legible, (self.width, self.height) = truth, legible, SIZE
 
     def sample(self, matrix: np.ndarray, width: int, height: int) -> ImagePart:
-        return ImagePart(lambda pixels: pixels @ matrix[:, :2].T + matrix[:, 2], self.truth, width, height)
+        drawn = self.width / np.linalg.norm(matrix[:, 0])
+        return ImagePart(
+            lambda pixels: pixels @ matrix[:, :2].T + matrix[:, 2], self.truth, width, height, drawn, self.legible
+        )
 
 
 class Oracle:
@@ -75,7 +81,9 @@ class Oracle:
         start, end = partners(np.array([[x, y], [x + 1, y]]))
         scale, turn = np.linalg.norm(end - start), np.degrees(np.arctan2(*(end - start)[::-1]))
         wrong = self.random.random(len(pixels)) > (exact if precise else rough)
-        if not 1 / 1.5 < scale < 1.5 or abs(turn) > 30:
+        least, greatest = image.legible
+        legible = least <= image.drawn * min(scale, 1) and image.drawn <= greatest  # here and on the map
+        if not 1 / 1.5 < scale < 1.5 or abs(turn) > 30 or not legible:
             wrong[:] = True
         wrong |= ((found < 0) | (found > (window.width, window.height))).any(axis=1)
         found[wrong] = self.random.uniform((0, 0), (window.width, window.height), (wrong.sum(), 2))
@@ -93,10 +101,10 @@ def placed(rotation: float = 0, units: float = 2, centre: tuple = (0, 0)) -> Pla
     return place
 
 
-def align(truth, view=VIEW, renders=(MapPart,), progress=lambda fraction, message: None, corners=CORNERS):
+def align(truth, view=VIEW, renders=(MapPart,), progress=lambda fraction, message: None, corners=CORNERS, legible=ANY):
     """Align the image, and return the worst error at its corners in pixels, and which map was used."""
     aligner = Aligner(Oracle(), np.zeros((64, 64), np.uint8), renders, progress)
-    aligner.image, aligner.size = Image(truth), SIZE
+    aligner.image, aligner.size = Image(truth, legible), SIZE
     points, reference = aligner.align(view)
     transform = TRANSFORMS[best_kind(points.pixels, points.coordinates, SIZE)](points.pixels, points.coordinates)
     return transform.residuals(corners, truth(corners)).max() / 2, reference
@@ -116,11 +124,32 @@ def test_if_only_the_centre_is_known_the_size_may_be_far_off(units):
     assert error < 3
 
 
+@pytest.mark.parametrize(
+    ("view", "units", "centre"), [(VIEW, 0.9, (600, -400)), (VIEW._replace(width=5400), 2, (-1400, 0))]
+)
+def test_small_images_in_large_areas(view, units, centre):
+    """In a picture of the whole area, this image would have less than 450 pixels."""
+    error, _ = align(placed(0, units, centre), view, legible=(500, np.inf))
+    assert error < 3
+
+
+def test_some_images_are_only_recognized_in_smaller_pictures():
+    error, _ = align(placed(0, 1.5), legible=(0, 750))
+    assert error < 3
+
+
 def test_starts_from_the_expected_rotation():
     attempts = []
     error, _ = align(placed(90), VIEW._replace(rotation=90), progress=lambda _, message: attempts.append(message))
     assert error < 3
     assert len([message for message in attempts if message.startswith("Searching")]) == 1
+
+
+def test_stops_as_soon_as_a_rotation_is_right():
+    attempts = []
+    error, _ = align(placed(90), progress=lambda _, message: attempts.append(message))
+    assert error < 3
+    assert [message for message in attempts if "Searching" in message][-1] == "Searching (rotation 90°, scale 1)"
 
 
 def test_picks_the_map_that_shows_the_place():
@@ -140,9 +169,12 @@ def test_goes_on_until_it_is_certain(truth, centred):
 
 
 def test_picks_the_map_that_matches_more_of_the_image():
-    """Both show the place, but the search notices it only on the other one."""
-    deceptive, better = partial(MapPart, precise=0.06), partial(MapPart, rough=0)
-    assert align(placed(), renders=(deceptive, better))[1] == 1
+    """Both show the place, but the search notices it only on the other one. Then it is certain, and stops."""
+    attempts = []
+    deceptive, better = partial(MapPart, precise=0.015), partial(MapPart, rough=0)
+    _, reference = align(placed(), renders=(deceptive, better), progress=lambda _, message: attempts.append(message))
+    assert reference == 1
+    assert len([message for message in attempts if message.startswith("Searching")]) == 1
 
 
 def test_follows_distortions():

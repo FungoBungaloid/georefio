@@ -8,6 +8,7 @@ from typing import NamedTuple, Optional
 
 import numpy as np
 from qgis.core import (
+    Qgis,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransformContext,
     QgsDataSourceUri,
@@ -21,7 +22,7 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QSize, Qt, QThread
 from qgis.PyQt.QtGui import QImage, QPainter
 
-from .aligner import MARGIN, SIZE, View, Window
+from .aligner import MARGIN, SEARCH_SIZE, View, Window
 
 logger = logging.getLogger(__name__)
 
@@ -87,8 +88,10 @@ class Basemap:
         self.transform_context = transform_context or QgsProject.instance().transformContext()
         self._layers: list[QgsMapLayer] = [layer.clone() for layer in layers]
         for layer in self._layers:
-            if _is_tiled(layer) and "tilePixelRatio" not in layer.source():
-                layer.setDataSource(f"{layer.source()}&tilePixelRatio=1", layer.name(), "wms")
+            if _is_tiled(layer):  # give the tiles a resolution, because QGIS would ignore that of the map otherwise
+                source = layer.source().replace("tilePixelRatio=0", "tilePixelRatio=1")
+                source += "" if "tilePixelRatio" in source else "&tilePixelRatio=1"
+                layer.setDataSource(source, layer.name(), "wms")
         # QGIS moves the pixels of raster layers around by up to one pixel, depending on the version. So draw
         # them four times as large and scale the result down. That's not for servers that draw maps on demand.
         rasters = [layer for layer in self._layers if isinstance(layer, QgsRasterLayer)]
@@ -109,7 +112,7 @@ class Basemap:
     def is_empty(self, view: View) -> bool:
         """Whether there is nothing to see where the search will start."""
         x, y = view.width * MARGIN / 2, view.height * MARGIN / 2
-        pixels = self.render(Window.covering(view.x - x, view.y - y, view.x + x, view.y + y, SIZE))
+        pixels = self.render(Window.covering(view.x - x, view.y - y, view.x + x, view.y + y, SEARCH_SIZE))
         if np.ptp(pixels[..., :3], axis=(0, 1)).max() > 8:
             return False
         logger.warning("%s is empty here. Does it cover this place, and can its server be reached?", self.name)
@@ -130,7 +133,9 @@ class Basemap:
         settings.setLayers(self._layers)
         settings.setExtent(QgsRectangle(*window.bounds))
         settings.setOutputSize(QSize(window.width, window.height) * self._oversampling)
-        settings.setOutputDpi(DPI * self._oversampling)  # so that the size of labels stays the same
+        # QGIS takes the tiles that fit best, and enlarges them by up to a third. These lack small roads, so many images
+        # aren't found with them. With three quarters of the resolution, it always takes the next finer ones.
+        settings.setOutputDpi(DPI * self._oversampling * 0.75)
         image = QImage(settings.outputSize(), QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(Qt.GlobalColor.white)
         painter = QPainter(image)
@@ -147,8 +152,9 @@ class Basemap:
 
 
 def _is_tiled(layer: QgsMapLayer) -> bool:
-    """Whether a layer consists of tiles like those of online maps."""
-    return layer.providerType() == "wms" and any(kind in layer.source() for kind in ("type=xyz", "type=mbtiles"))
+    """Whether a layer consists of tiles that QGIS chooses according to the resolution."""
+    kinds = ["type=xyz", "type=mbtiles"] + ["tileMatrixSet="] * hasattr(Qgis, "TilePixelRatio")  # WMTS since 3.30
+    return layer.providerType() == "wms" and any(kind in layer.source() for kind in kinds)
 
 
 def image_to_array(image: QImage) -> np.ndarray:

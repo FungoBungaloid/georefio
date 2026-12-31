@@ -13,6 +13,7 @@ factor of about 1.5 in scale. So the work is split into three steps:
 
 from collections.abc import Sequence
 from functools import partial
+from itertools import cycle
 from typing import Callable, NamedTuple, Optional
 
 import numpy as np
@@ -24,10 +25,12 @@ from .robust import are_few, best_kind, block_weights, find_similarity, fit_robu
 from .transforms import TRANSFORMS, Transform
 
 SIZE = 832  # pixels along the longer side of what the network sees; it was trained at this size
+OTHER_SIZE = 704  # but some images match much better in slightly smaller pictures, ...
+SEARCH_SIZE = 1024  # ... and in pictures of a larger area, whole map sheets would be too small to be recognized
 MARGIN = 1.2  # when searching, look at an area this much larger than the expected one
-SCALES = (1.0, 0.5, 2.0, 0.7, 1.4)  # of the image, relative to the expected size ...
+SCALES = (1.0, 0.7, 1.4, 2.0, 0.5)  # of the image, relative to the expected size ...
 WIDE_SCALES = (1.0, 0.5, 2.0, 0.25, 4.0)  # ... and if that is only a guess
-ROTATIONS = (45, -45, 90, -90, 135, -135, 180)  # degrees, other than the expected one
+ROTATIONS = (90, -90, 180, 45, -45, 135, -135)  # degrees, other than the expected one; scans often lie on their side
 
 
 class Window(NamedTuple):
@@ -139,47 +142,57 @@ class Aligner:
     def align(self, view: View) -> tuple[Points, int]:
         """Matching points from all over the image, and the index of the map they were found on."""
         scales = WIDE_SCALES if view.centred else SCALES
-        best = self._search(view, [(0, scale) for scale in scales], eager=True)
-        for scale in scales[:3]:
+        rounds = [[(0, scale) for scale in scales]]
+        rounds += [[(rotation, scale) for rotation in ROTATIONS] for scale in scales[:3]]
+        best = None
+        for attempts in rounds:
+            best = self._search(view, attempts, best)
             if best and best.support >= self.CERTAIN:
                 break
-            best = self._search(view, [(rotation, scale) for rotation in ROTATIONS], best)
         if best is None:
             raise GeoreferencingError(
                 "The image and the map don't match. Do they show the same place, in roughly the "
                 "same size? If so, another reference map may work better."
             )
-        # The search may have noticed the place on one map only, although another one shows more of it.
-        place = self._linear(best.points)
-        others = [Candidate(0, place, i) for i in range(len(self.renders)) if i != best.reference]
-        best = self._refine_best(others, best, self.GOOD)
         return self._add_detail(best.points, best.reference), best.reference
 
     # --- search ---
 
     def _search(
-        self, view: View, attempts: list[tuple[float, float]], best: Optional[Alignment] = None, eager: bool = False
+        self, view: View, attempts: list[tuple[float, float]], best: Optional[Alignment]
     ) -> Optional[Alignment]:
-        """The best of `best` and the results for several rotations and scales, or the first certain one if `eager`."""
+        """The best of `best` and the results for several rotations and scales, or the first certain one."""
         candidates: list[Candidate] = []
         self._features.clear()
         for rotation, scale in attempts:
-            self._report(f"Searching (rotation {rotation}°, scale {scale:g})")
-            candidates += self._try(view, rotation, scale)
-            if eager and any(candidate.support >= self.STRONG for candidate in candidates):
-                best = self._refine_best(candidates, best)
-                if best and best.support >= self.CERTAIN:
-                    return best
-                candidates = []
+            units = scale * min(view.width / self.image.width, view.height / self.image.height)  # per image pixel
+            for window in self._windows(view, rotation, units):
+                self._report(f"Searching (rotation {rotation}°, scale {scale:g})")
+                candidates += self._try(view.rotation + rotation, units, window)
+                if any(candidate.support >= self.STRONG for candidate in candidates):
+                    best = self._refine_best(candidates, best)
+                    if best and best.support >= self.CERTAIN:
+                        return best
+                    candidates = []
         return self._refine_best(candidates, best)
 
-    def _try(self, view: View, rotation: float, scale: float) -> list[Candidate]:
-        """Match coarsely with each map, assuming that the view is off by a rotation and a scale."""
-        rotation += view.rotation
-        units = scale * min(view.width / self.image.width, view.height / self.image.height)  # per image pixel
-        extent = _rotated_extent(self.size * units, rotation)
-        reach = (extent if view.centred else np.maximum(extent, (view.width, view.height))) * MARGIN / 2
-        window = Window.covering(view.x - reach[0], view.y - reach[1], view.x + reach[0], view.y + reach[1], SIZE)
+    def _windows(self, view: View, rotation: float, units: float) -> list[Window]:
+        """Where to look for an image of a certain rotation and size.
+
+        If it is much smaller than the area, it is hard to recognize in a picture of all of it. So there are several,
+        which overlap by more than half of the image. With other rotations than the expected one, this would take too
+        much time.
+        """
+        extent = _rotated_extent(self.size * units, view.rotation + rotation)
+        expected = _rotated_extent(np.array([view.width, view.height]), view.rotation)
+        area = (extent if view.centred else np.maximum(extent, expected)) * MARGIN
+        counts = np.ceil(area / (1.75 * extent)).astype(int) if rotation == 0 else np.array([1, 1])
+        size = (area + (counts - 1) * 0.6 * extent) / counts
+        corners = [(view.x, view.y) - area / 2 + index * (size - 0.6 * extent) for index in np.ndindex(*counts)]
+        return [Window.covering(*corner, *(corner + size), SEARCH_SIZE) for corner in corners]
+
+    def _try(self, rotation: float, units: float, window: Window) -> list[Candidate]:
+        """Match a window of each map coarsely with the image, assuming a rotation and a size."""
         density = round(window.pixel_size / units, 9)  # rounded to recognize pictures that were used before
         matrix, width, height = self._rotated_canvas(rotation, density)
         image_features = self._coarse_features((rotation, density), partial(self.image.sample, matrix, width, height))
@@ -217,36 +230,44 @@ class Aligner:
 
     # --- refine ---
 
-    def _refine_best(
-        self, candidates: list[Candidate], best: Optional[Alignment] = None, enough: float = CERTAIN
-    ) -> Optional[Alignment]:
-        """The best of `best` and the most promising candidates, which are tried until there is `enough` support."""
+    def _refine_best(self, candidates: list[Candidate], best: Optional[Alignment] = None) -> Optional[Alignment]:
+        """The best of `best` and the most promising candidates, which are tried until one is certain."""
         for candidate in sorted(candidates, reverse=True, key=lambda c: c.support)[:3]:
-            if best and best.support >= enough:
+            if best and best.support >= self.CERTAIN:
                 break
             result = self._refine(candidate)
             if result and (best is None or result.support > best.support):
-                best = result
+                best = self._compare_maps(result)
+        return best
+
+    def _compare_maps(self, best: Alignment) -> Alignment:
+        """The search may notice a place on one map only, although another one shows more of it."""
+        place = self._linear(best.points)
+        for reference in range(len(self.renders)):
+            if reference != best.reference and best.support < self.GOOD:
+                result = self._refine(Candidate(0, place, reference))
+                if result and result.support > best.support:
+                    best = result
         return best
 
     def _refine(self, candidate: Candidate) -> Optional[Alignment]:
         """Match the whole image again under a rough transformation; None if it doesn't hold up."""
-        best, support, agreement = None, 0.0, 0.0
-        points = self._consistent(self._rematch(candidate), candidate.transform, "affine", 0.05)
-        while points and support < 50:  # a faint match can still get better as the alignment does
-            transform = self._linear(points)
-            matches = self._rematch(candidate._replace(transform=transform))
+        points = self._consistent(self._rematch(candidate, OTHER_SIZE), candidate.transform, "affine", 0.05)
+        best, sizes, failures = Alignment(0, points, candidate.reference), cycle((SIZE, OTHER_SIZE)), 0
+        while best.points and best.support < 50 and failures < 2:  # faint matches get better as the alignment does
+            transform = self._linear(best.points)
+            matches = self._rematch(candidate._replace(transform=transform), next(sizes))
             points = self._consistent(matches, transform, None, 0.02)
-            if points is None or self._support(points) < 1.1 * support:
-                break
-            support = self._support(points)
-            agreement = support / self._support(matches)
-            best = Alignment(support, points, candidate.reference)
-        return best if agreement >= self.AGREEMENT else None
+            support = self._support(points) if points else 0.0
+            if support > max(1.1 * best.support, self.AGREEMENT * self._support(matches)):
+                best, failures = best._replace(support=support, points=points), 0
+            else:
+                failures += 1
+        return best if best.support else None
 
-    def _rematch(self, candidate: Candidate) -> Points:
+    def _rematch(self, candidate: Candidate, size: int) -> Points:
         self._report("Refining")
-        return self._match_region(candidate.transform, np.zeros(2), self.size, candidate.reference)
+        return self._match_region(candidate.transform, np.zeros(2), self.size, candidate.reference, size)
 
     def _add_detail(self, points: Points, reference: int) -> Points:
         """Replace the matches of a large image by more precise ones."""
@@ -263,12 +284,12 @@ class Aligner:
         return finer if finer and self._support(finer) > 0.8 * self._support(points) else points
 
     def _match_region(
-        self, transform: Transform, top_left: np.ndarray, bottom_right: np.ndarray, reference: int
+        self, transform: Transform, top_left: np.ndarray, bottom_right: np.ndarray, reference: int, size: int = SIZE
     ) -> Points:
         """Match a rectangle of the image with the part of the map it covers under `transform`."""
         (left, top), (right, bottom) = top_left, bottom_right
         corners = transform(np.array([[left, top], [right, top], [right, bottom], [left, bottom]]))
-        window = Window.covering(*corners.min(axis=0), *corners.max(axis=0), SIZE)
+        window = Window.covering(*corners.min(axis=0), *corners.max(axis=0), size)
         to_map = np.array([[window.pixel_size, 0, window.left], [0, -window.pixel_size, window.top], [0, 0, 1]])
         matrix = (_inverse_near(transform, (top_left + bottom_right) / 2, (right - left) / 4) @ to_map)[:2]
         canvas = self.image.sample(matrix, window.width, window.height)

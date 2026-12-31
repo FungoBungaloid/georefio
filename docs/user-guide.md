@@ -53,8 +53,8 @@ zoom quickly even in large scans.
 
 ![The georeferenced map with its matches](images/matches.jpg)
 
-The panel tells you what the result is based on, for example: *98% of the image matches OpenStreetMap. Average
-deviation: 88 m (12.3 pixels), 859 matches.*
+The panel tells you what the result is based on, for example: *94% of the image matches OpenStreetMap. Average
+deviation: 84 m (11.8 pixels), 845 matches.*
 
 - **How much of the image matches** is the best sign of a good result. Above 60%, the plugin says *Done*. Below, it asks
   you to check: the result can still be right, but parts without matches may be off. Wide margins count as such parts,
