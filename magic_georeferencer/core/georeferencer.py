@@ -78,6 +78,9 @@ class Match:
         weighted = coordinates * weights
         if kind == "auto":
             kind = best_kind(pixels, weighted, self.size)
+        distance = deviation(kind, pixels, weighted, self.size)
+        if np.isinf(distance):
+            raise GeoreferencingError("There are too few matches for this transformation. Please choose another one.")
         transform = TRANSFORMS[kind](pixels, weighted).scaled(1 / weights)
         if isinstance(transform, Projective) and transform.reaches_horizon(self.size):
             raise GeoreferencingError(
@@ -100,7 +103,7 @@ class Match:
             coordinates,
             transform,
             coverage=float(block_weights(pixels, self.size).sum() / BLOCKS**2),
-            deviation=float(deviation(kind, pixels, weighted, self.size) / units_per_pixel),
+            deviation=float(distance / units_per_pixel),
             pixel_size=float(metres_per_pixel),
         )
 

@@ -56,6 +56,13 @@ def test_the_wanted_transformation_is_used(match, kind):
     assert match.solve(matching_crs(), kind).transform.kind == kind
 
 
+def test_too_few_matches_for_a_transformation(match):
+    match.points = match.points.where(np.arange(500) < 16)
+    match.solve(matching_crs())
+    with pytest.raises(GeoreferencingError, match="too few matches"):
+        match.solve(matching_crs(), "polynomial3")
+
+
 def test_matches_in_only_a_part_of_the_image(match):
     match.points = match.points.where(match.points.pixels[:, 0] < 400)
     solution = match.solve(matching_crs())
