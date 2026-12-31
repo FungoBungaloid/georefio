@@ -1,5 +1,7 @@
 """Reading images of all kinds, and writing georeferenced copies."""
 
+import sys
+
 import numpy as np
 import pytest
 import town
@@ -202,6 +204,16 @@ def test_failing_to_write(both_kinds_of_errors, tmp_path):
         with pytest.raises(RuntimeError, match=r"Can't write .*result\.tif[:.] .+"):
             write_georeferenced(damaged, target, AFFINE, WKT)
     assert [file.name for file in tmp_path.iterdir()] == ["damaged.tif"]
+
+
+def test_newer_numpy_than_gdal_was_built_for(marked_image, tmp_path, monkeypatch):
+    """GDAL can't handle arrays then. Version 1 of the plugin installed such a NumPy."""
+    monkeypatch.setitem(sys.modules, "osgeo.gdal_array", None)
+    monkeypatch.delattr("osgeo.gdal_array")
+    with pytest.raises(ImportError):
+        gdal.Open(str(marked_image)).ReadAsArray()
+    assert read_image(marked_image, 1000).shape == (300, 400, 4)
+    write_georeferenced(marked_image, tmp_path / "result.tif", AFFINE, WKT)
 
 
 def test_the_image_itself_is_never_replaced(marked_image, tmp_path):

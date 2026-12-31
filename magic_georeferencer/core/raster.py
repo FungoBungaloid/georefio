@@ -49,10 +49,14 @@ def read_image(path: Path, max_size: int) -> np.ndarray:
         dstAlpha=not _has_alpha(source),
         multithread=True,
     )
-    *colors, opacity = small.ReadAsArray()
+    # Not with ReadAsArray(), because that fails if another plugin has installed a newer NumPy than GDAL was built for.
+    simple = small.GetRasterBand(1).DataType == gdal.GDT_Byte
+    width, height = small.RasterXSize, small.RasterYSize
+    data = small.ReadRaster(0, 0, width, height, buf_type=gdal.GDT_Byte if simple else gdal.GDT_Float32)
+    *colors, opacity = np.frombuffer(data, np.uint8 if simple else np.float32).reshape(-1, height, width)
     colors, opaque = np.stack(colors[:3] if len(colors) >= 3 else colors[:1] * 3, axis=2), opacity > 0
-    if colors.dtype != np.uint8:
-        colors = np.nan_to_num(colors.astype(np.float32))
+    if not simple:
+        colors = np.nan_to_num(colors)
         low, high = np.percentile(colors[opaque], (1, 99)) if opaque.any() else (0, 1)
         colors = np.clip((colors - low) * (255 / max(high - low, 1e-9)), 0, 255).astype(np.uint8)
     return np.dstack([colors, opaque.astype(np.uint8) * 255])
