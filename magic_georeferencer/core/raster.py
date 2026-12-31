@@ -67,6 +67,8 @@ def write_georeferenced(
     progress: Callable[[float], None] = lambda fraction: None,
 ) -> None:
     """Write `source`, warped with `transform`, as a cloud optimized GeoTIFF with transparent surroundings."""
+    if is_same_file(source, target):
+        raise RuntimeError(f"Can't write {target}: This is the image itself, which is never changed.")
     problem, image = f"Can't write {target}", _with_plain_colors(open_raster(source))
     if image.RasterCount - _has_alpha(image) not in (1, 3) or image.GetRasterBand(1).DataType != gdal.GDT_Byte:
         compression = "lossless"  # JPEG can't store such images, and GDAL would write an empty one
@@ -128,6 +130,11 @@ def _control_grid(transform: Transform, width: int, height: int) -> list:
     return [
         gdal.GCP(x, y, 0, column, row) for (x, y), (column, row) in zip(transform(pixels).tolist(), pixels.tolist())
     ]
+
+
+def is_same_file(first: Path, second: Path) -> bool:
+    """However their names are written: some systems don't care about upper and lower case, for example."""
+    return first.exists() and second.exists() and first.samefile(second)
 
 
 def open_raster(path: Path) -> gdal.Dataset:

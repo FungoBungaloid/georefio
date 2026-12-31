@@ -168,6 +168,15 @@ def test_unwritable_files(both_kinds_of_errors, marked_image, tmp_path):
         write_georeferenced(marked_image, tmp_path / "missing" / "result.tif", AFFINE, WKT)
 
 
+def test_the_image_itself_is_never_replaced(marked_image, tmp_path):
+    before = marked_image.read_bytes()
+    (tmp_path / "folder").mkdir()
+    for target in marked_image, tmp_path / "folder" / ".." / marked_image.name:
+        with pytest.raises(RuntimeError, match="This is the image itself"):
+            write_georeferenced(marked_image, target, AFFINE, WKT)
+    assert marked_image.read_bytes() == before
+
+
 def test_cancelling_leaves_nothing_behind(marked_image, tmp_path):
     class Stop(BaseException):
         pass

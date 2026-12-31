@@ -30,7 +30,7 @@ from ..core.batch import target_of
 from ..core.errors import GeoreferencingError
 from ..core.georeferencer import Match, Solution, match_image
 from ..core.locations import Location, locate_image, view_from_corners
-from ..core.raster import read_image
+from ..core.raster import is_same_file, read_image
 from .jobs import JobBox
 from .layers import add_matches, add_result, hide_layer, remove_layers
 from .options import OptionsBox, ReferenceCombo, default_crs, setup_box
@@ -254,7 +254,7 @@ class Panel(QgsDockWidget):
     def _may_write(self, target: Path) -> bool:
         if target.is_dir():  # as is Path("")
             self._jobs.warn("Please choose a file for the result.")
-        elif target == self._image:
+        elif is_same_file(target, self._image):
             self._jobs.warn("Please save the result under another name: the image itself is never changed.")
         elif not target.parent.is_dir():
             self._jobs.warn(f"The folder {target.parent} does not exist.")
