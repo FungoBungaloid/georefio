@@ -28,24 +28,25 @@ def read_image(path: Path, max_size: int) -> np.ndarray:
     """An image as uint8 [height, width, 4] (red, green, blue, opacity), scaled down to `max_size` pixels."""
     # Resampling is left to the warper: unlike a plain decimated read it averages colours
     # rather than palette indices, and it knows about transparency and missing data.
-    source = _check(gdal.Translate("", _with_plain_colors(open_raster(path)), format="VRT"))
+    problem = f"Can't read {path.name}"
+    source = _call(problem, gdal.Translate, "", _with_plain_colors(open_raster(path)), format="VRT")
     width, height = source.RasterXSize, source.RasterYSize
     source.SetGCPs([], "")
     source.SetProjection("")
     source.SetGeoTransform((0, 1, 0, 0, 0, -1))  # ignore georeferencing the image may already have
     scale = min(1.0, max_size / max(width, height))
-    small = _check(
-        gdal.Warp(
-            "",
-            source,
-            format="MEM",
-            width=max(1, round(width * scale)),
-            height=max(1, round(height * scale)),
-            outputBounds=(0, -height, width, 0),
-            resampleAlg="average",
-            dstAlpha=not _has_alpha(source),
-            multithread=True,
-        )
+    small = _call(
+        problem,
+        gdal.Warp,
+        "",
+        source,
+        format="MEM",
+        width=max(1, round(width * scale)),
+        height=max(1, round(height * scale)),
+        outputBounds=(0, -height, width, 0),
+        resampleAlg="average",
+        dstAlpha=not _has_alpha(source),
+        multithread=True,
     )
     *colors, opacity = small.ReadAsArray()
     colors, opaque = np.stack(colors[:3] if len(colors) >= 3 else colors[:1] * 3, axis=2), opacity > 0
@@ -66,15 +67,17 @@ def write_georeferenced(
     progress: Callable[[float], None] = lambda fraction: None,
 ) -> None:
     """Write `source`, warped with `transform`, as a cloud optimized GeoTIFF with transparent surroundings."""
-    image = _with_plain_colors(open_raster(source))
-    placed = _check(
-        gdal.Translate(
-            "",
-            image,
-            format="VRT",
-            outputSRS=crs_wkt,
-            GCPs=_control_grid(transform, image.RasterXSize, image.RasterYSize),
-        )
+    problem, image = f"Can't write {target}", _with_plain_colors(open_raster(source))
+    if image.RasterCount - _has_alpha(image) not in (1, 3) or image.GetRasterBand(1).DataType != gdal.GDT_Byte:
+        compression = "lossless"  # JPEG can't store such images, and GDAL would write an empty one
+    placed = _call(
+        problem,
+        gdal.Translate,
+        "",
+        image,
+        format="VRT",
+        outputSRS=crs_wkt,
+        GCPs=_control_grid(transform, image.RasterXSize, image.RasterYSize),
     )
     stopped = []
 
@@ -89,7 +92,9 @@ def write_georeferenced(
     partial = target.with_name(target.stem + ".part.tif")
     order = {"similarity": 1, "affine": 1}.get(transform.kind)
     try:
-        written = gdal.Warp(
+        written = _call(
+            problem,
+            gdal.Warp,
             str(partial),
             placed,
             format="COG",
@@ -101,8 +106,7 @@ def write_georeferenced(
             creationOptions=[*COMPRESSION[compression], "BIGTIFF=IF_SAFER", "NUM_THREADS=ALL_CPUS"],
             **({"polynomialOrder": order} if order else {"tps": True}),
         )
-        _check(written)
-        written = None  # closes the file
+        del written  # closes the file
         os.replace(partial, target)
     except RuntimeError:
         if stopped:
@@ -127,7 +131,7 @@ def _control_grid(transform: Transform, width: int, height: int) -> list:
 
 
 def open_raster(path: Path) -> gdal.Dataset:
-    return _check(gdal.OpenEx(str(path), gdal.OF_RASTER | gdal.OF_VERBOSE_ERROR))
+    return _call(f"Can't open {path.name}", gdal.OpenEx, str(path), gdal.OF_RASTER | gdal.OF_VERBOSE_ERROR)
 
 
 def _has_alpha(dataset: gdal.Dataset) -> bool:
@@ -142,12 +146,21 @@ def _with_plain_colors(dataset: gdal.Dataset) -> gdal.Dataset:
     colors = np.array([palette.GetColorEntry(i) for i in range(palette.GetCount())])
     gray = (colors[:, :3] == colors[:, :1]).all()
     transparent = (colors[:, 3] < 255).any()
-    return _check(
-        gdal.Translate("", dataset, format="VRT", rgbExpand="rgba" if transparent else "gray" if gray else "rgb")
-    )
+    expand = "rgba" if transparent else "gray" if gray else "rgb"
+    return _call("Can't read the colours", gdal.Translate, "", dataset, format="VRT", rgbExpand=expand)
 
 
-def _check(dataset: gdal.Dataset) -> gdal.Dataset:
+def _call(problem: str, function: Callable, *arguments, **options) -> gdal.Dataset:
+    """Call a function of GDAL that returns a dataset. If it fails, raise `problem` and the reason."""
+    reasons: list[str] = []  # collected, because GDAL often has forgotten them when the function returns
+    gdal.PushErrorHandler(lambda level, _number, text: reasons.append(text) if level >= gdal.CE_Failure else None)
+    try:
+        dataset = function(*arguments, **options)
+    except RuntimeError as error:
+        dataset = None
+        reasons.append(str(error))
+    finally:
+        gdal.PopErrorHandler()
     if dataset is None:
-        raise RuntimeError(gdal.GetLastErrorMsg() or "unknown GDAL error")
+        raise RuntimeError(f"{problem}: {reasons[0]}" if reasons else f"{problem}. Is the image damaged?")
     return dataset

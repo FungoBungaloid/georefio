@@ -68,10 +68,22 @@ def test_existing_georeferencing_is_ignored(tmp_path):
     assert (read_image(file, 1000)[..., :3] == np.arange(1200, dtype=np.uint8).reshape(20, 20, 3)).all()
 
 
-def test_unreadable_files(tmp_path):
-    (tmp_path / "broken.jpg").write_bytes(b"not an image")
-    for name in "broken.jpg", "missing.jpg":
-        with pytest.raises(RuntimeError, match=name.split(".")[0]):
+@pytest.fixture(params=[True, False], ids=["exceptions", "no exceptions"])
+def both_kinds_of_errors(request):
+    """The switch that decides how GDAL reports errors."""
+    before = gdal.GetUseExceptions()
+    (gdal.UseExceptions if request.param else gdal.DontUseExceptions)()
+    yield
+    (gdal.UseExceptions if before else gdal.DontUseExceptions)()
+
+
+def test_unreadable_files(both_kinds_of_errors, tmp_path):
+    noise = np.random.default_rng(0).integers(0, 255, (300, 300, 3), np.uint8)
+    complete = town.save(noise, tmp_path / "complete.tif").read_bytes()
+    (tmp_path / "half.tif").write_bytes(complete[: len(complete) // 2])
+    (tmp_path / "text.jpg").write_bytes(b"not an image")
+    for name, problem in ("half.tif", "Can't read"), ("text.jpg", "Can't open"), ("missing.jpg", "Can't open"):
+        with pytest.raises(RuntimeError, match=f"{problem} {name}[:.] .+"):
             read_image(tmp_path / name, 1000)
 
 
@@ -116,17 +128,33 @@ def test_everything_ends_up_where_it_belongs(kind, marked_image, tmp_path):
     assert (corners == 0).all()  # transparent, because the image is turned
 
 
+CORNERS = np.array([[0, 0], [400, 0], [0, 300], [400, 300]])
+AFFINE = TRANSFORMS["affine"](CORNERS, place(CORNERS))
+
+
 @pytest.mark.parametrize("compression", COMPRESSION)
 @pytest.mark.parametrize("resampling", RESAMPLING)
 def test_format(compression, resampling, marked_image, tmp_path):
     target = tmp_path / "result.tif"
     target.write_text("an older result")
-    grid = np.array([[0, 0], [400, 0], [0, 300], [400, 300]])
-    write_georeferenced(marked_image, target, TRANSFORMS["affine"](grid, place(grid)), WKT, resampling, compression)
+    write_georeferenced(marked_image, target, AFFINE, WKT, resampling, compression)
     result = gdal.Open(str(target))
     assert result.GetMetadataItem("LAYOUT", "IMAGE_STRUCTURE") == "COG"
     assert result.GetSpatialRef().GetAuthorityCode(None) == "3857"
     assert not list(tmp_path.glob("*.part*"))
+
+
+@pytest.mark.parametrize("bands, data_type", [(1, gdal.GDT_UInt16), (5, gdal.GDT_Byte)])
+def test_nothing_gets_lost_if_jpeg_cannot_store_it(bands, data_type, tmp_path):
+    source = raster(tmp_path / "image.tif", np.full((bands, 300, 400), 200), data_type)
+    write_georeferenced(source, tmp_path / "result.tif", AFFINE, WKT, compression="jpeg")
+    result = gdal.Open(str(tmp_path / "result.tif")).ReadAsArray()
+    assert (result[:bands].max(axis=(1, 2)) == 200).all()
+
+
+def test_unwritable_files(both_kinds_of_errors, marked_image, tmp_path):
+    with pytest.raises(RuntimeError, match=r"Can't write .*result\.tif: .*No such file"):
+        write_georeferenced(marked_image, tmp_path / "missing" / "result.tif", AFFINE, WKT)
 
 
 def test_cancelling_leaves_nothing_behind(marked_image, tmp_path):
@@ -136,9 +164,6 @@ def test_cancelling_leaves_nothing_behind(marked_image, tmp_path):
     def progress(fraction):
         raise Stop
 
-    grid = np.array([[0, 0], [400, 0], [0, 300], [400, 300]])
     with pytest.raises(Stop):
-        write_georeferenced(
-            marked_image, tmp_path / "x.tif", TRANSFORMS["affine"](grid, place(grid)), WKT, progress=progress
-        )
+        write_georeferenced(marked_image, tmp_path / "x.tif", AFFINE, WKT, progress=progress)
     assert [file.name for file in tmp_path.iterdir()] == ["marked.png"]

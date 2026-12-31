@@ -41,7 +41,8 @@ The *Options* are for special cases:
   angle, and *Similarity* never distorts.
 - **Coordinate system** of the result. Usually that of the project.
 - **Resampling.** *Nearest neighbour* keeps the exact colours of scans with few colours.
-- **Compression.** *JPEG* makes files several times smaller, with hardly visible losses.
+- **Compression.** *JPEG* makes files several times smaller, with hardly visible losses. What it can't store, such as
+  images with 16 bits per colour, is still compressed without losses.
 
 Results are cloud optimized GeoTIFFs with transparent surroundings, so you can put neighbouring sheets side by side and
 zoom quickly even in large scans.
