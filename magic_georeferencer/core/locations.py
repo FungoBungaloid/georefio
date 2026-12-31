@@ -24,6 +24,7 @@ from qgis.core import (
     QgsCoordinateTransform,
     QgsCoordinateTransformContext,
     QgsCsException,
+    QgsDistanceArea,
     QgsExifTools,
     QgsGeometry,
     QgsPointXY,
@@ -158,19 +159,27 @@ def _from_photo(image: Path) -> Optional[Location]:
     point, found = QgsExifTools.getGeoTag(path)
     if not found or (point.x() == 0 and point.y() == 0):
         return None
-    # Drones also record height above ground and heading, which tells how much a photo covers.
-    height, focal_length, heading = (
+    # Drones also record height above ground and direction of the camera, which tell what a photo covers.
+    height, focal_length, heading, pitch = (
         _number(QgsExifTools.readTag(path, key))
         for key in (
             "Xmp.drone-dji.RelativeAltitude",
             "Exif.Photo.FocalLengthIn35mmFilm",
             "Xmp.drone-dji.GimbalYawDegree",
+            "Xmp.drone-dji.GimbalPitchDegree",
         )
     )
+    centre, crs = QgsPointXY(point), QgsCoordinateReferenceSystem("EPSG:4326")
+    width, heading = DEFAULT_WIDTH, heading or 0.0
     size_known = bool(height and focal_length and height > 0)
-    width = height * 36 / focal_length if size_known else DEFAULT_WIDTH  # 35 mm film is 36 mm wide
-    rotation = (heading or 0.0) + camera_rotation(image)
-    view = view_around(QgsPointXY(point), QgsCoordinateReferenceSystem("EPSG:4326"), image, width, rotation)
+    if size_known:
+        # A pitch of -90 degrees is straight down. If it is far from that, the photo shows the horizon and is of no use.
+        tilt = math.radians(0 if pitch is None else min(max(90 + pitch, 0), 60))
+        width = height / math.cos(tilt) * 36 / focal_length  # 35 mm film is 36 mm wide
+        ruler = QgsDistanceArea()
+        ruler.setEllipsoid("WGS84")
+        centre = ruler.computeSpheroidProject(centre, height * math.tan(tilt), math.radians(heading))
+    view = view_around(centre, crs, image, width, heading + camera_rotation(image))
     return view and Location(view, "GPS position of the photo", "imagery", size_known)
 
 

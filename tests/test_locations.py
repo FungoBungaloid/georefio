@@ -89,7 +89,8 @@ def test_ground_control_points(tmp_path):
 
 DRONE = """<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
 <rdf:Description rdf:about="" xmlns:drone-dji="http://www.dji.com/drone-dji/1.0/"
-drone-dji:RelativeAltitude="+100.00" drone-dji:GimbalYawDegree="-90.00"/></rdf:RDF></x:xmpmeta>"""
+drone-dji:RelativeAltitude="+100.00" drone-dji:GimbalYawDegree="-90.00" drone-dji:GimbalPitchDegree="{}"/>
+</rdf:RDF></x:xmpmeta>"""
 
 
 def photo(file: Path, place: tuple = (), xmp: str = "", **exif: str) -> Path:
@@ -124,13 +125,16 @@ def test_photo_with_a_turned_camera(orientation, rotation, tmp_path):
     assert (view.width > view.height) == (rotation in (90, 270))  # the area is higher than wide
 
 
-def test_photo_from_a_drone(tmp_path):
+@pytest.mark.parametrize("pitch, width, ahead", [("-90.00", 150, 0), ("-45.00", 212, 100)])
+def test_photo_from_a_drone(pitch, width, ahead, tmp_path):
+    """Taken 100 m above ground, facing west. If the camera looks ahead, the photo shows a place further on."""
     exif = {"DateTimeOriginal": "2024:05:01 08:01:00", "FocalLengthIn35mmFilm": "24"}
-    image = photo(tmp_path / "a.jpg", BERN, DRONE, **exif)
+    image = photo(tmp_path / "a.jpg", BERN, DRONE.format(pitch), **exif)
     if QgsExifTools.readTag(str(image), "Xmp.drone-dji.RelativeAltitude") is None:
         pytest.skip("this version of QGIS doesn't read XMP")
     location = locate_image(image, SWISS).assuming(2000)
-    assert is_at(location, 150, 112.5)  # from 100 m above ground
+    longitude, latitude = BERN
+    assert is_at(location, width, 0.75 * width, (longitude - ahead / 76_000, latitude))
     assert location.view.rotation == -90
 
 
