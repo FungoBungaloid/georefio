@@ -15,7 +15,7 @@ from .locations import Location
 
 logger = logging.getLogger(__name__)
 
-SUFFIXES = (".bmp", ".ecw", ".gif", ".img", ".jp2", ".jpeg", ".jpg", ".png", ".sid", ".tif", ".tiff", ".vrt", ".webp")
+SUFFIXES = (".bmp", ".ecw", ".gif", ".jp2", ".jpeg", ".jpg", ".pdf", ".png", ".sid", ".tif", ".tiff", ".vrt", ".webp")
 ENDING = "_georef"  # added to the names of results
 REPORT = "georeferencing.csv"
 

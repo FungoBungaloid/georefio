@@ -78,12 +78,12 @@ def test_control_points_for_the_georeferencer(match, tmp_path):
 
 
 def test_images_in_folders(tmp_path):
-    names = "b.JPG", "a.tif", "sub/c.png", "sub/c_georef.tif", "notes.txt", "a.tif.aux.xml"
+    names = "b.JPG", "a.tif", "sub/c.pdf", "sub/c_georef.tif", "notes.txt", "a.tif.aux.xml"
     (tmp_path / "sub").mkdir()
     for name in names:
         (tmp_path / name).touch()
     listed = tmp_path / "notes.txt"
-    assert find_images([tmp_path, listed]) == [tmp_path / name for name in ("a.tif", "b.JPG", "sub/c.png", "notes.txt")]
+    assert find_images([tmp_path, listed]) == [tmp_path / name for name in ("a.tif", "b.JPG", "sub/c.pdf", "notes.txt")]
 
 
 def run(images, folder, map_layer, locate=lambda image: SOMEWHERE, **options):

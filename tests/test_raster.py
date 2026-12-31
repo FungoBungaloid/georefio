@@ -8,9 +8,9 @@ from osgeo import gdal, osr
 from magic_georeferencer.core.raster import COMPRESSION, RESAMPLING, image_size, read_image, write_georeferenced
 from magic_georeferencer.core.transforms import TRANSFORMS
 
-WGS84 = osr.SpatialReference()
-WGS84.ImportFromEPSG(3857)
-WKT = WGS84.ExportToWkt()
+CRS = osr.SpatialReference()
+CRS.ImportFromEPSG(3857)
+WKT = CRS.ExportToWkt()
 
 
 def raster(file, bands, data_type=gdal.GDT_Byte, nodata=None):
@@ -85,6 +85,17 @@ def test_unreadable_files(both_kinds_of_errors, tmp_path):
     for name, problem in ("half.tif", "Can't read"), ("text.jpg", "Can't open"), ("missing.jpg", "Can't open"):
         with pytest.raises(RuntimeError, match=f"{problem} {name}[:.] .+"):
             read_image(tmp_path / name, 1000)
+
+
+def test_file_with_several_images(tmp_path):
+    image = gdal.Open(str(raster(tmp_path / "image.tif", np.zeros((3, 30, 40)))))
+    file = tmp_path / "maps.gpkg"
+    for options in ["RASTER_TABLE=a"], ["RASTER_TABLE=b", "APPEND_SUBDATASET=YES"]:
+        gdal.Translate(
+            str(file), image, format="GPKG", outputSRS=WKT, outputBounds=(0, 300, 400, 0), creationOptions=options
+        )
+    with pytest.raises(RuntimeError, match=r"Can't open maps\.gpkg: It contains several images"):
+        read_image(file, 1000)
 
 
 # --- writing ---

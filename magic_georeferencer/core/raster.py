@@ -131,7 +131,10 @@ def _control_grid(transform: Transform, width: int, height: int) -> list:
 
 
 def open_raster(path: Path) -> gdal.Dataset:
-    return _call(f"Can't open {path.name}", gdal.OpenEx, str(path), gdal.OF_RASTER | gdal.OF_VERBOSE_ERROR)
+    dataset = _call(f"Can't open {path.name}", gdal.OpenEx, str(path), gdal.OF_RASTER | gdal.OF_VERBOSE_ERROR)
+    if dataset.RasterCount == 0:
+        raise RuntimeError(f"Can't open {path.name}: It contains several images. Please save them separately.")
+    return dataset
 
 
 def _has_alpha(dataset: gdal.Dataset) -> bool:

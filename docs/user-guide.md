@@ -17,8 +17,9 @@
 
 1. **Open the panel** with the button in the toolbar or with *Raster > Magic Georeferencer > Georeference an Image…* The
    first time, it offers to download what it needs.
-2. **Choose an image.** You can also drop it on the panel, or right-click a layer that is already in the project and
-   choose *Georeference with Magic Georeferencer*. The image itself is never changed.
+2. **Choose an image** in any format that QGIS can open. From a PDF file, the plugin takes the first page. You can also
+   drop the image on the panel, or right-click a layer that is already in the project and choose *Georeference with
+   Magic Georeferencer*. The image itself is never changed.
 3. **Move the map beneath the image** until both show the same place. Add OpenStreetMap with the link in the panel if
    the map is still empty. Roughly is enough: the image may be off by a third of its width and appear up to twice too
    large or too small. If it lies on its side, turn it with ↺ and ↻. That isn't necessary, but saves time. If the image

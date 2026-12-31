@@ -34,6 +34,7 @@ the image is almost in the right place already. Of 24 test images that we placed
 - A panel takes the place of several windows. QGIS stays usable while images are matched in the background.
 - Many images in one go ([#36](https://github.com/FungoBungaloid/georefio/issues/36)): their positions come from tables,
   vector layers, GPS tracks, or the images themselves. Large jobs can be interrupted and continued later.
+- Images can be in any format that QGIS opens, including PDF.
 - Control points are saved together with their coordinate system
   ([#51](https://github.com/FungoBungaloid/georefio/issues/51)), and QGIS's own Georeferencer finds them by itself.
 - Results are cloud optimized GeoTIFFs with transparent surroundings.
