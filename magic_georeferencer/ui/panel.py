@@ -49,6 +49,7 @@ class Panel(QgsDockWidget):
         self.setObjectName("MagicGeoreferencerPanel")  # by which Qt remembers where the panel was
         self.setAcceptDrops(True)
         self._canvas = iface.mapCanvas()
+        self._search_place = partial(iface.locatorSearch, "> ")  # after this, the search bar of QGIS expects a place
         self._open_batch = open_batch
         self._overlay = ImageOverlay(self._canvas)
         self._image: Optional[Path] = None
@@ -113,7 +114,12 @@ class Panel(QgsDockWidget):
 
     def _build_position(self) -> QWidget:
         self._hint = text_label()
-        actions = {"add-map": self._add_map, "go": self._go_to_known_location, "ask": self._ask_model}
+        actions = {
+            "add-map": self._add_map,
+            "go": self._go_to_known_location,
+            "search": self._search_place,
+            "ask": self._ask_model,
+        }
         self._hint.linkActivated.connect(lambda link: actions[link]())
         self._show_image = QCheckBox("Show image")
         self._show_image.setChecked(True)
@@ -177,8 +183,9 @@ class Panel(QgsDockWidget):
             )
         else:
             self._hint.setText(
-                "Move and zoom the map until it shows the same place as the image. Roughly is enough. "
-                'No idea where it is? <a href="ask">Ask a vision model</a>'
+                "Move and zoom the map until it shows the same place as the image. Roughly is enough. You can "
+                '<a href="search">search for the place by name</a>, or <a href="ask">ask a vision model</a> '
+                "if you have no idea where it is."
             )
 
     # --- from the image to its position ---

@@ -189,12 +189,14 @@ def test_cancelling(positioned, monkeypatch, wait):
 # --- finding the place ---
 
 
-def test_empty_map(panel, plan, wait):
+def test_empty_map(panel, plan, iface, wait):
     panel.open(plan)
     wait(lambda: "The map is empty" in text_of(panel))
     follow(panel, "add-map")
     assert layers("OpenStreetMap")
     wait(lambda: "Move and zoom the map" in text_of(panel))
+    follow(panel, "search")
+    iface.locatorSearch.assert_called_once_with("> ")
 
 
 def test_images_with_a_known_position(panel, iface, map_layer, tmp_path, monkeypatch, wait):

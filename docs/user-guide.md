@@ -20,10 +20,11 @@
 2. **Choose an image** in any format that QGIS can open. From a PDF file, the plugin takes the first page. You can also
    drop the image on the panel, or right-click a layer that is already in the project and choose *Georeference with
    Magic Georeferencer*. The image itself is never changed.
-3. **Move the map beneath the image** until both show the same place. Add OpenStreetMap with the link in the panel if
-   the map is still empty. Roughly is enough: the image may be off by a third of its width and appear up to twice too
-   large or too small. If it lies on its side, turn it with ↺ and ↻. That isn't necessary, but saves time. If the image
-   comes with a position, such as the GPS position of a photo, *Go there* does this step for you.
+3. **Move the map beneath the image** until both show the same place. Links in the panel add OpenStreetMap if the map is
+   still empty, and search for a place by name. Roughly is enough: the image may be off by a third of its width and
+   appear up to twice too large or too small. If it lies on its side, turn it with ↺ and ↻. That isn't necessary, but
+   saves time. If the image comes with a position, such as the GPS position of a photo, *Go there* does this step for
+   you.
 4. **Press *Georeference*.** This takes between ten seconds and two minutes, and QGIS stays usable meanwhile.
 
 *Match with* determines what the image is compared to:
@@ -252,5 +253,6 @@ python -m pip uninstall torch torchvision transformers huggingface-hub opencv-py
 - **Images** stay on your computer, unless you ask a vision model. Then a copy with at most 2048 × 2048 pixels goes to
   the provider that you have chosen.
 - **Online maps** are loaded by QGIS like any other map, so their servers can see which places you look at.
+- **Names of places** that you search for go to nominatim.qgis.org, which is what QGIS uses for this.
 - **The download**, once: ONNX Runtime from pypi.org and the matching model from huggingface.co. It is kept in the
   folder `magic_georeferencer` in your QGIS profile. If you uninstall the plugin, you can delete this folder.
