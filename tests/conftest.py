@@ -4,6 +4,7 @@ Run them with the Python of QGIS: ``python -m pytest``. Tests that need the matc
 are only run with ``--model``. It is downloaded to ``tests/.model`` the first time.
 """
 
+import gc
 import os
 import tempfile
 import time
@@ -51,6 +52,7 @@ def qgis():
     # Without a password for its encrypted storage, QGIS would ask for one, or wait for the keychain of macOS forever.
     QgsApplication.authManager().setMasterPassword("password of the tests", True)
     yield application
+    gc.collect()  # QGIS can crash if Python deletes layers after this, as happened on macOS
     application.exitQgis()
 
 
