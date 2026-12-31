@@ -56,7 +56,7 @@ class BatchDialog(QDialog):
         QgsGui.enableAutoGeometryRestore(self)  # as large as the last time
         self._canvas = iface.mapCanvas()
         self._open_in_panel = open_in_panel
-        self._georeferencing = False
+        self._locked = False  # while images are being looked for or georeferenced
         self._items: dict[Path, QTreeWidgetItem] = {}
         self._locations: dict[Path, Optional[Location]] = {}  # None if nothing is known; missing if not looked up yet
         self._answers: dict[Path, Location] = {}  # of vision models, which cost money
@@ -163,10 +163,14 @@ class BatchDialog(QDialog):
 
     def add(self, paths: Sequence[Path]) -> None:
         """Add image files, or all images in folders."""
-        if paths and not self._georeferencing:
-            self._jobs.run("Looking for images", lambda job: find_images(paths), self._add_images)
+        if paths and not self._locked:
+            self._locked = True
+            self._jobs.run(
+                "Looking for images", lambda job: find_images(paths, job.check), self._add_images, failed=self._unlock
+            )
 
     def _add_images(self, images: Sequence[Path]) -> None:
+        self._unlock()
         if images and not self._items and not self._folder.filePath():
             self._folder.setFilePath(str(images[0].parent / "georeferenced"))
         for image in images:
@@ -219,10 +223,14 @@ class BatchDialog(QDialog):
         self._setup_box.setVisible(not installed)
         self._setup_box.setEnabled(not self._jobs.busy)
         for widget in self._list_buttons, self._settings, self._options:
-            widget.setEnabled(not self._georeferencing)
+            widget.setEnabled(not self._locked)
         self._remove_button.setEnabled(bool(self._table.selectedItems()))
         self._panel_button.setEnabled(installed and self._selected_image() is not None)
         self._start_button.setEnabled(installed and bool(self._items) and not self._jobs.busy)
+
+    def _unlock(self) -> None:
+        self._locked = False
+        self._refresh()
 
     # --- positions ---
 
@@ -315,7 +323,7 @@ class BatchDialog(QDialog):
             self._outcomes.pop(image, None)
             self._show_row(image)
         self._hidden = remove_layers({self._target(image) for image in images})
-        self._georeferencing = True
+        self._locked = True
         self._jobs.run(
             f"Georeferencing {len(images)} images",
             work,
@@ -337,12 +345,11 @@ class BatchDialog(QDialog):
         self._table.scrollToItem(self._items[image])
 
     def _finish(self, images: Sequence[Path]) -> None:
-        self._georeferencing = False
         for image in images:
             if self._target(image) in self._hidden:
                 add_result(self._target(image), image)
         self._hidden = set()
-        self._refresh()
+        self._unlock()
         self._show_rows()
         found = [self._outcomes[image][0] for image in images if image in self._outcomes]
         if found:
@@ -363,7 +370,7 @@ class BatchDialog(QDialog):
             self.add([Path(name)])
 
     def dragEnterEvent(self, event) -> None:
-        if dropped_files(event) and not self._georeferencing:
+        if dropped_files(event) and not self._locked:
             event.acceptProposedAction()
 
     def dropEvent(self, event) -> None:

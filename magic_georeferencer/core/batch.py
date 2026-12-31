@@ -2,6 +2,7 @@
 
 import csv
 import logging
+import os
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import datetime
 from pathlib import Path
@@ -34,15 +35,21 @@ class Outcome(NamedTuple):
         return "failed" if self.solution is None else "done" if self.solution.reliable else "please check"
 
 
-def find_images(paths: Iterable[Path]) -> list[Path]:
-    """Image files, and those in folders and their subfolders except for results of this plugin."""
+def find_images(paths: Iterable[Path], check: Callable[[], None] = lambda: None) -> list[Path]:
+    """Image files, and those in folders and their subfolders except for results of this plugin.
+
+    `check` is called often; raise an exception from it to stop.
+    """
     found: list[Path] = []
     for path in paths:
         if path.is_file():
             found.append(path)
-        else:
-            files = (file for file in path.rglob("*") if file.suffix.lower() in SUFFIXES and file.is_file())
-            found += sorted(file for file in files if not file.stem.endswith(ENDING))
+            continue
+        images = []
+        for folder, _, names in os.walk(path):  # unlike Path.rglob, it goes on if a folder can't be read
+            check()
+            images += [Path(folder, name) for name in names if name.lower().endswith(SUFFIXES)]
+        found += sorted(image for image in images if not image.stem.endswith(ENDING))
     return found
 
 

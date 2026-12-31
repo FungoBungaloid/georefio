@@ -1,6 +1,7 @@
 """From matches to results: transformations, their quality, files with control points, and batches."""
 
 import csv
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -11,7 +12,7 @@ from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransformContex
 from magic_georeferencer.core.aligner import Points, View
 from magic_georeferencer.core.basemaps import Basemap, matching_crs
 from magic_georeferencer.core.batch import REPORT, find_images, georeference_many, target_of
-from magic_georeferencer.core.errors import GeoreferencingError
+from magic_georeferencer.core.errors import Cancelled, GeoreferencingError
 from magic_georeferencer.core.georeferencer import Match, Options, match_image
 from magic_georeferencer.core.locations import Location
 from magic_georeferencer.core.transforms import TRANSFORMS
@@ -90,6 +91,8 @@ def test_images_in_folders(tmp_path):
         (tmp_path / name).touch()
     listed = tmp_path / "notes.txt"
     assert find_images([tmp_path, listed]) == [tmp_path / name for name in ("a.tif", "b.JPG", "sub/c.pdf", "notes.txt")]
+    with pytest.raises(Cancelled):
+        find_images([tmp_path], check=MagicMock(side_effect=Cancelled))
 
 
 def run(images, folder, map_layer, locate=lambda image: SOMEWHERE, **options):
