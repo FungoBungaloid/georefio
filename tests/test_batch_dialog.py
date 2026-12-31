@@ -12,7 +12,7 @@ from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtTest import QTest
 from ui import choose, press, text_of
 
-from magic_georeferencer.core import batch
+from magic_georeferencer.core import batch, runtime
 from magic_georeferencer.core.aligner import View
 from magic_georeferencer.core.batch import REPORT
 from magic_georeferencer.core.errors import GeoreferencingError
@@ -56,6 +56,19 @@ def select(dialog, row: int) -> None:
 def results() -> list[str]:
     layers = QgsProject.instance().mapLayers().values()
     return sorted(layer.name() for layer in layers if layer.name().endswith("_georef"))
+
+
+def test_download_in_the_panel(iface, known_answer, monkeypatch, wait):
+    monkeypatch.setattr(runtime, "is_installed", lambda: False)
+    dialog = BatchDialog(iface, MagicMock())
+    dialog.show()
+    assert "One download before you start" in text_of(dialog)
+    iface.mainWindow().activateWindow()
+    wait(iface.mainWindow().isActiveWindow)
+    monkeypatch.setattr(runtime, "is_installed", lambda: True)
+    dialog.activateWindow()
+    wait(lambda: "One download before you start" not in text_of(dialog))
+    dialog.unload()
 
 
 def test_nothing_interrupts_the_search_for_images(dialog, images, monkeypatch, wait):

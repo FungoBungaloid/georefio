@@ -6,7 +6,10 @@ import json
 import platform
 import sys
 import sysconfig
+import threading
+import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -110,11 +113,11 @@ def internet(monkeypatch, tmp_path):
     monkeypatch.setattr(runtime, "WEIGHTS_SIZE", len(files["weights"]))
     monkeypatch.setattr(runtime, "WEIGHTS_SHA256", hash_of(files["weights"]))
     # The real one may be there, too.
-    runtime.load_network.cache_clear()
+    runtime._load.cache_clear()
     monkeypatch.delitem(sys.modules, "onnxruntime", raising=False)
     monkeypatch.setattr(sys, "path", [folder for folder in sys.path if not Path(folder, "onnxruntime").exists()])
     yield files, requests
-    runtime.load_network.cache_clear()
+    runtime._load.cache_clear()
 
 
 def hash_of(content: bytes) -> str:
@@ -154,6 +157,25 @@ def test_only_what_is_missing_is_downloaded_after_a_failure(internet):
     assert runtime.is_installed()
 
 
+def test_two_downloads_at_the_same_time(internet, monkeypatch):
+    """Two windows offer it. The files of one download must not get in the way of the other."""
+    _, requests = internet
+    fetch, started, waiting = runtime.fetch, threading.Event(), threading.Event()
+
+    def slow_fetch(*arguments, **options):
+        started.set()
+        waiting.wait(5)
+        return fetch(*arguments, **options)
+
+    monkeypatch.setattr(runtime, "fetch", slow_fetch)
+    first = threading.Thread(target=runtime.install)
+    first.start()
+    started.wait(5)
+    runtime.install(lambda *_: waiting.set())
+    first.join()
+    assert requests == [runtime.INDEX_URL, "package", "weights"]
+
+
 @pytest.mark.parametrize("damaged", ["package", "weights"])
 def test_damaged_downloads_are_not_kept(internet, damaged):
     files, _ = internet
@@ -168,9 +190,13 @@ def test_using_the_network_without_the_download(internet):
         runtime.load_network()
 
 
-def test_graphics_card_that_gives_wrong_results(internet, monkeypatch, caplog):
+@pytest.fixture
+def onnxruntime(internet, monkeypatch):
+    """Takes the place of ONNX Runtime and the network, which gives wrong results on graphics cards."""
+
     class Network:
         def __init__(self, _folder, providers):
+            time.sleep(0.1)
             self.device = providers[0]
 
         def check(self):
@@ -179,9 +205,18 @@ def test_graphics_card_that_gives_wrong_results(internet, monkeypatch, caplog):
 
     runtime.install()
     providers = [*runtime.GPU_PROVIDERS, "CPUExecutionProvider"]
-    onnxruntime = SimpleNamespace(__version__="1.20.1", get_available_providers=lambda: providers)
+    module = SimpleNamespace(__version__="1.20.1", get_available_providers=lambda: providers)
     monkeypatch.setattr(runtime, "is_installed", lambda: True)
     monkeypatch.setattr(runtime, "Network", Network)
-    monkeypatch.setitem(sys.modules, "onnxruntime", onnxruntime)
+    monkeypatch.setitem(sys.modules, "onnxruntime", module)
+
+
+def test_graphics_card_that_gives_wrong_results(onnxruntime, caplog):
     assert runtime.load_network(use_gpu=True).device == "CPUExecutionProvider"
     assert "wrong results" in caplog.text
+
+
+def test_two_windows_share_the_network(onnxruntime):
+    with ThreadPoolExecutor() as threads:
+        first, second = threads.map(runtime.load_network, [False, False])
+    assert first is second

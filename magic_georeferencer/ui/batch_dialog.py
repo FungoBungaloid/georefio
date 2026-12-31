@@ -384,5 +384,6 @@ class BatchDialog(QDialog):
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
         if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
-            for image in self._by_hand & self._items.keys():  # it may have a result now
+            self._refresh()  # the panel may have done the download, ...
+            for image in self._by_hand & self._items.keys():  # ... or georeferenced these images
                 self._show_row(image)

@@ -17,6 +17,7 @@ import re
 import shutil
 import sys
 import sysconfig
+import threading
 import zipfile
 from functools import lru_cache
 from io import BytesIO
@@ -50,6 +51,8 @@ GPU_PROVIDERS = ("CUDAExecutionProvider", "DmlExecutionProvider")
 
 Progress = Callable[[float, str], None]
 
+_lock = threading.Lock()  # because several windows may want to download or load the network at the same time
+
 
 class Wheel(NamedTuple):
     """A Python package file on PyPI."""
@@ -79,6 +82,15 @@ def gpu_available() -> bool:
 
 def install(progress: Progress = lambda fraction, message: None) -> None:
     """Download whatever is missing. Safe to repeat after a failure."""
+    while not _lock.acquire(timeout=0.1):
+        progress(0, "Waiting for another window")
+    try:
+        _install(progress)
+    finally:
+        _lock.release()
+
+
+def _install(progress: Progress) -> None:
     shutil.rmtree(home() / "tiles", ignore_errors=True)  # the map tiles that version 1 kept
     wheel = None if _runtime_available() else choose_wheel(_fetch_index(progress))
     sizes = [wheel.size if wheel else 0, 0 if _weights_available() else WEIGHTS_SIZE]
@@ -100,9 +112,14 @@ def install(progress: Progress = lambda fraction, message: None) -> None:
         logger.info("Saved the model to %s", _model_dir())
 
 
-@lru_cache(maxsize=1)
 def load_network(use_gpu: bool = False) -> Network:
     """The network, ready to use. Loading takes a second; later calls return the same one."""
+    with _lock:
+        return _load(use_gpu)
+
+
+@lru_cache(maxsize=1)
+def _load(use_gpu: bool) -> Network:
     if not is_installed():
         raise GeoreferencingError(
             "The matching model has not been downloaded yet. The panel of the plugin offers to do so, "
