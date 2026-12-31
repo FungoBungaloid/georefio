@@ -155,6 +155,18 @@ def test_format(compression, resampling, marked_image, tmp_path):
     assert not list(tmp_path.glob("*.part*"))
 
 
+@pytest.mark.parametrize("bits", [1, 4])
+def test_few_shades_of_gray(bits, tmp_path):
+    """Scans of line drawings often have just one bit per pixel."""
+    scan, target = tmp_path / "scan.png", tmp_path / "result.tif"
+    drawing = gdal.GetDriverByName("MEM").Create("", 400, 300, 1)
+    drawing.GetRasterBand(1).WriteArray(np.uint8([[0] * 200 + [2**bits - 1] * 200] * 300))
+    gdal.GetDriverByName("PNG").CreateCopy(str(scan), drawing, options=[f"NBITS={bits}"])
+    assert np.unique(read_image(scan, 1000)[..., 0]).tolist() == [0, 255]
+    write_georeferenced(scan, target, AFFINE, WKT, resampling="nearest")
+    assert np.unique(gdal.Open(str(target)).ReadAsArray()).tolist() == [0, 255]
+
+
 @pytest.mark.parametrize("bands, data_type", [(1, gdal.GDT_UInt16), (5, gdal.GDT_Byte)])
 def test_nothing_gets_lost_if_jpeg_cannot_store_it(bands, data_type, tmp_path):
     source = raster(tmp_path / "image.tif", np.full((bands, 300, 400), 200), data_type)

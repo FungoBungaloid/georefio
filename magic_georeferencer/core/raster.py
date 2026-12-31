@@ -149,15 +149,19 @@ def _has_alpha(dataset: gdal.Dataset) -> bool:
 
 
 def _with_plain_colors(dataset: gdal.Dataset) -> gdal.Dataset:
-    """Replace palette indices, which can't be interpolated, with the colours they stand for."""
-    palette = dataset.GetRasterBand(1).GetColorTable()
-    if palette is None:
+    """Replace palette indices, which can't be interpolated, and values of less than 8 bits by ordinary colours."""
+    band = dataset.GetRasterBand(1)
+    palette, bits = band.GetColorTable(), int(band.GetMetadataItem("NBITS", "IMAGE_STRUCTURE") or 8)
+    if palette is not None:
+        colors = np.array([palette.GetColorEntry(i) for i in range(palette.GetCount())])
+        gray = (colors[:, :3] == colors[:, :1]).all()
+        transparent = (colors[:, 3] < 255).any()
+        change = {"rgbExpand": "rgba" if transparent else "gray" if gray else "rgb"}
+    elif bits < 8:
+        change = {"scaleParams": [[0, 2**bits - 1, 0, 255]]}
+    else:
         return dataset
-    colors = np.array([palette.GetColorEntry(i) for i in range(palette.GetCount())])
-    gray = (colors[:, :3] == colors[:, :1]).all()
-    transparent = (colors[:, 3] < 255).any()
-    expand = "rgba" if transparent else "gray" if gray else "rgb"
-    return _call("Can't read the colours", gdal.Translate, "", dataset, format="VRT", rgbExpand=expand)
+    return _call("Can't read the colours", gdal.Translate, "", dataset, format="VRT", **change)
 
 
 def _call(problem: str, function: Callable, *arguments, **options) -> gdal.Dataset:
