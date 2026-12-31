@@ -157,17 +157,19 @@ def test_nothing_found(positioned, monkeypatch, wait):
 
 
 def test_cancelling(positioned, monkeypatch, wait):
-    started = threading.Event()
+    started, map_loaded = threading.Event(), threading.Event()
 
     def match_image(image, location, basemaps, network, progress):
         started.set()
-        while True:
-            progress(0.1, "Searching")
+        map_loaded.wait(10)
+        progress(0.1, "Searching")
 
     monkeypatch.setattr("magic_georeferencer.ui.panel.match_image", match_image)
     press(positioned, "Georeference")
     wait(started.is_set)
     press(positioned, "Cancel")
+    assert "Cancelling…" in text_of(positioned)
+    map_loaded.set()
     wait(lambda: "Cancel" not in text_of(positioned))
     assert "⚠" not in text_of(positioned)
     press(positioned, "Georeference")

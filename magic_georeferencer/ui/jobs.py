@@ -95,6 +95,7 @@ class JobBox(QWidget):
 
     def cancel(self) -> None:
         if self._job:
+            self.say("Cancelling…")  # this can take a while, such as if a map server is slow
             self._job.cancel()
 
     def run(
