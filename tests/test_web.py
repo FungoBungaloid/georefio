@@ -68,11 +68,15 @@ def test_problem(address):
 def test_cancelling_at_any_moment(path, address, wait):
     """If this happens just before QGIS waits for the answer, it would miss it, or even wait forever."""
     for milliseconds in 0, 1, 2, 3, 4, 6, 8, 11, 16, 22, 30, 50, 80, 150, 300:
-        job, ended = Job("Download", lambda job: fetch(f"{address}/{path}", {}, progress=lambda _: job.check())), []
-        job.failed.connect(ended.append)
+        ended: list[tuple] = []
+        job = Job(
+            "Download",
+            lambda job: fetch(f"{address}/{path}", {}, progress=lambda _: job.check()),
+            lambda job, *outcome, ended=ended: ended.append(outcome),
+        )
         job.start()
         moment = time.monotonic() + milliseconds / 1000
         wait(lambda moment=moment: time.monotonic() > moment)
         job.cancel()
         wait(lambda ended=ended: ended)
-        assert ended == [""]
+        assert ended == [(False, "")]

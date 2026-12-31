@@ -1,14 +1,26 @@
 """How QGIS starts, uses and stops the plugin."""
 
 import configparser
+import gc
 import json
 import sys
 import time
+import weakref
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 import town
-from qgis.core import Qgis, QgsApplication, QgsProcessingContext, QgsProcessingFeedback, QgsProject, QgsRasterLayer
+from qgis.core import (
+    Qgis,
+    QgsApplication,
+    QgsProcessingContext,
+    QgsProcessingFeedback,
+    QgsProject,
+    QgsRasterLayer,
+    QgsVectorLayer,
+)
+from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QCoreApplication, QEvent, Qt
 
 import magic_georeferencer
@@ -16,7 +28,7 @@ from magic_georeferencer.core.basemaps import automatic_sources, tile_sources
 from magic_georeferencer.core.errors import explain
 from magic_georeferencer.core.raster import COMPRESSION, RESAMPLING
 from magic_georeferencer.ui import options
-from magic_georeferencer.ui.jobs import Job
+from magic_georeferencer.ui.jobs import Job, JobBox
 
 FOLDER = Path(magic_georeferencer.__file__).parent
 
@@ -117,6 +129,36 @@ def test_unloading_while_working(iface, known_answer, wait, monkeypatch):
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     wait(lambda: not Job._unfinished)
     assert not errors
+
+
+def test_jobs_let_go_of_everything_at_once(wait):
+    """What is left to the garbage collector can outlast QGIS. If there are layers among it, QGIS crashes at the end."""
+    box, done, layer = JobBox(), [], QgsVectorLayer("Point", "", "memory")
+    used = weakref.ref(layer)
+    gc.disable()
+    try:
+        box.run("Job", lambda job, layer=layer: None, done.append)
+        del layer
+        wait(lambda: done and not used())
+    finally:
+        gc.enable()
+
+
+def test_cancelling_at_the_last_moment(monkeypatch, wait):
+    """QGIS deletes a job as soon as it is finished, which is before its result gets through."""
+    monkeypatch.setattr("magic_georeferencer.ui.jobs.QTimer", MagicMock())
+    box = JobBox()
+    box.run("Job", lambda job: None, lambda result: None)
+    wait(lambda: sip.isdeleted(box._job))
+    box.cancel()
+
+
+def test_next_job_starts_when_qgis_is_done_with_the_last_one(wait):
+    """QGIS sometimes drops a task that is added earlier, and it never starts."""
+    jobs, manager, remaining = JobBox(), QgsApplication.taskManager(), []
+    jobs.run("First job", lambda _: None, lambda _: remaining.append([task.description() for task in manager.tasks()]))
+    wait(lambda: remaining)
+    assert "First job" not in remaining[0]
 
 
 def test_log(log, plugin):

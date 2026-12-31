@@ -4,7 +4,7 @@ from functools import partial
 from typing import Any, Callable, ClassVar, Optional
 
 from qgis.core import QgsApplication, QgsTask
-from qgis.PyQt.QtCore import Qt, pyqtBoundSignal, pyqtSignal
+from qgis.PyQt.QtCore import Qt, QTimer, pyqtBoundSignal, pyqtSignal
 from qgis.PyQt.QtWidgets import QProgressBar, QVBoxLayout, QWidget
 
 from ..core.errors import Cancelled, explain
@@ -12,28 +12,30 @@ from .widgets import button, row, text_label
 
 
 class Job(QgsTask):
-    """Calls `work(job)` in a background thread and reports the outcome in the main thread.
+    """Calls `work(job)` in a background thread, and after that `end(job, successful, outcome)` in the main thread.
 
+    The outcome is what the work returned, or an explanation of what went wrong, which is empty if it was cancelled.
     The work has to call `job.check()` or `job.report()` often, which is where cancelling takes effect.
     """
 
     message = pyqtSignal(str)  # what is being done
     interim = pyqtSignal(object)  # for the work to hand over results before it is finished
-    succeeded = pyqtSignal(object)  # with the result of the work
-    failed = pyqtSignal(str)  # with an explanation; empty if cancelled
 
     _unfinished: ClassVar[set["Job"]] = set()  # Python would delete them otherwise
 
-    def __init__(self, description: str, work: Callable[["Job"], Any]):
+    def __init__(self, description: str, work: Callable[["Job"], Any], end: Callable[["Job", bool, Any], None]):
         super().__init__(description, QgsTask.Flag.CanCancel)
-        self._work = work
-        self._result: Any = None
-        self._error = ""
+        self._work, self._end = work, end
+        self._outcome: Any = ""
         self._message = ""
 
     def start(self) -> None:
         self._unfinished.add(self)
         QgsApplication.taskManager().addTask(self)
+
+    def cancel(self) -> None:
+        if self in self._unfinished:  # QGIS has deleted the others
+            super().cancel()
 
     def check(self) -> None:
         if self.isCanceled():
@@ -48,21 +50,20 @@ class Job(QgsTask):
 
     def run(self) -> bool:
         try:
-            self._result = self._work(self)
+            self._outcome = self._work(self)
             return True
         except Cancelled:
             return False
         except Exception as error:
             if not self.isCanceled():
-                self._error = explain(error)
+                self._outcome = explain(error)
             return False
 
     def finished(self, successful: bool) -> None:
         self._unfinished.discard(self)
-        if successful:
-            self.succeeded.emit(self._result)
-        else:
-            self.failed.emit(self._error)
+        # Not at once, because `end` may start the next job. While QGIS is still cleaning up after this one, it can
+        # mistake the next one for it, drop it, and never start it.
+        QTimer.singleShot(0, partial(self._end, self, successful, self._outcome))
 
 
 class JobBox(QWidget):
@@ -107,22 +108,29 @@ class JobBox(QWidget):
         failed: Callable[[], None] = lambda: None,
     ) -> None:
         """Start a job. If another one is still running, it is cancelled and ignored from now on."""
-        self.cancel()
-        job = self._job = Job(description, work)
 
         def listen(signal: pyqtBoundSignal, handler: Callable[[Any], Any]) -> None:
             signal.connect(lambda value: handler(value) if job is self._job else None)
 
-        def fail(error: str) -> None:
-            failed()
-            if error:
-                self.warn(error)
+        def end(job: Job, successful: bool, outcome: Any) -> None:
+            if job is not self._job:
+                return
+            self._job = None
+            self.say("")
+            self._progress.hide()
+            self.changed.emit()
+            if successful:
+                done(outcome)
+            else:
+                failed()
+                if outcome:
+                    self.warn(outcome)
 
+        self.cancel()
+        job = self._job = Job(description, work, end)
         listen(job.progressChanged, lambda percent: self._bar.setValue(int(percent)))
         listen(job.message, self.say)
         listen(job.interim, interim)
-        listen(job.succeeded, partial(self._end, done))
-        listen(job.failed, partial(self._end, fail))
         self.say(description)
         self._bar.setValue(0)
         self._progress.show()
@@ -132,10 +140,3 @@ class JobBox(QWidget):
     def unload(self) -> None:
         self.cancel()
         self._job = None  # so that nothing it still reports gets here
-
-    def _end(self, handler: Callable[[Any], Any], outcome: Any) -> None:
-        self._job = None
-        self.say("")
-        self._progress.hide()
-        self.changed.emit()
-        handler(outcome)
