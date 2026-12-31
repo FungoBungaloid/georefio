@@ -90,13 +90,28 @@ def held_out_error(kind: str, src: np.ndarray, dst: np.ndarray, size: np.ndarray
     return float(np.sqrt(np.average(squared, weights=block_weights(src, size))))
 
 
+def are_few(points: np.ndarray, size: np.ndarray) -> bool:
+    """Whether so little of the image has matches that flexible transformations would run wild in the rest."""
+    return block_weights(points, size).sum() < 0.4 * BLOCKS**2 or (np.ptp(points, axis=0) / size).min() < 0.7
+
+
+def is_tilted(src: np.ndarray, dst: np.ndarray, size: np.ndarray) -> bool:
+    """Whether matches clearly show perspective, even if they are few, as in a photo of a map on a table.
+
+    In tests, a projective transformation at least halved the error of a similarity for such photos. For scans, it
+    never was a third smaller, except by chance if less than 30 blocks had matches.
+    """
+    if block_weights(src, size).sum() < 0.3 * BLOCKS**2:
+        return False
+    return held_out_error("projective", src, dst, size) < 0.6 * held_out_error("similarity", src, dst, size)
+
+
 def best_kind(src: np.ndarray, dst: np.ndarray, size: np.ndarray, gain: float = 0.05) -> str:
     """The simplest kind of transformation that no more flexible one beats by more than `gain`."""
-    kinds = list(TRANSFORMS)
-    if block_weights(src, size).sum() < 0.4 * BLOCKS**2 or (np.ptp(src, axis=0) / size).min() < 0.7:
-        kinds = ["similarity", "affine"]  # anything else would run wild where there are no matches
-    best, best_error = kinds[0], np.inf
-    for kind in kinds:
+    if are_few(src, size):
+        return "projective" if is_tilted(src, dst, size) else "similarity"
+    best, best_error = "similarity", np.inf
+    for kind in TRANSFORMS:
         error = held_out_error(kind, src, dst, size)
         if error < best_error * (1 - gain):
             best, best_error = kind, error

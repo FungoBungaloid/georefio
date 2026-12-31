@@ -69,9 +69,15 @@ def test_the_simplest_transformation_that_fits_is_chosen(kind, pixels):
     assert best_kind(pixels, SHAPES[kind](pixels) + noise, SIZE) == kind
 
 
-def test_only_rigid_transformations_where_matches_are_few(pixels):
+def test_nothing_is_bent_if_matches_are_few(pixels):
     in_a_corner = pixels[(pixels < SIZE * 0.4).all(axis=1)]
-    assert best_kind(in_a_corner, wavy(in_a_corner), SIZE) in ("similarity", "affine")
+    assert best_kind(in_a_corner, wavy(in_a_corner), SIZE) == "similarity"
+
+
+def test_perspective_shows_even_if_matches_are_few(pixels):
+    """As in a photo of a map on a table."""
+    in_the_middle = pixels[(np.abs(pixels / SIZE - 0.5) < 0.3).all(axis=1)]
+    assert best_kind(in_the_middle, tilted(in_the_middle), SIZE) == "projective"
 
 
 def test_held_out_error_is_the_noise_if_the_shape_is_right(pixels):

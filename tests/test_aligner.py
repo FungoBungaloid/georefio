@@ -1,6 +1,7 @@
 """The search for the place of an image, with a stand-in for the network that knows all the answers."""
 
-from typing import Callable, NamedTuple
+from functools import partial
+from typing import Callable, NamedTuple, Optional
 
 import numpy as np
 import pytest
@@ -16,10 +17,14 @@ CORNERS = SIZE * [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]]
 VIEW = View(0, 0, 2400, 1800)  # 2 m per pixel
 
 
-class ImagePart(NamedTuple):
-    """Instead of a picture: where on the map each of its pixels belongs."""
+Place = Callable[[np.ndarray], np.ndarray]  # from pixels of the image to the map
 
-    place: Callable[[np.ndarray], np.ndarray]
+
+class ImagePart(NamedTuple):
+    """Instead of a picture: which pixels of the image it shows, and where they belong."""
+
+    pixels: Callable[[np.ndarray], np.ndarray]
+    truth: Place
     width: int
     height: int
     ndim = 2
@@ -27,22 +32,26 @@ class ImagePart(NamedTuple):
 
 class MapPart(NamedTuple):
     window: Window
+    rough: float = 2 / 3  # how many matches are right when searching ...
+    precise: float = 2 / 3  # ... and when refining
+    empty: bool = False  # except for a road through the middle of the image
+    seems: Optional[Place] = None  # where the image seems to be, if that is not the truth
     ndim = 2
 
 
 class Image:
     """Takes the place of a Pyramid."""
 
-    def __init__(self, truth: Callable[[np.ndarray], np.ndarray]):
+    def __init__(self, truth: Place):
         self.truth, (self.width, self.height) = truth, SIZE
 
     def sample(self, matrix: np.ndarray, width: int, height: int) -> ImagePart:
-        return ImagePart(lambda pixels: self.truth(pixels @ matrix[:, :2].T + matrix[:, 2]), width, height)
+        return ImagePart(lambda pixels: pixels @ matrix[:, :2].T + matrix[:, 2], self.truth, width, height)
 
 
 class Oracle:
     """Takes the place of the network. It knows the truth, but tells it only if the two pictures are turned and
-    scaled similarly, and even then only two times out of three."""
+    scaled similarly, and even then not always."""
 
     def __init__(self):
         self.random = np.random.default_rng(0)
@@ -51,18 +60,21 @@ class Oracle:
         return Features(picture, None, None)
 
     def match(self, first: Features, second: Features, precise: bool = True) -> Matches:
-        image, (window, *_) = first.coarse, second.coarse
+        image, (window, rough, exact, empty, seems) = first.coarse, second.coarse
 
         def partners(pixels: np.ndarray) -> np.ndarray:
-            return (image.place(pixels) - (window.left, window.top)) / (window.pixel_size, -window.pixel_size)
+            coordinates = (seems or image.truth)(image.pixels(pixels))
+            return (coordinates - (window.left, window.top)) / (window.pixel_size, -window.pixel_size)
 
         columns, rows = np.meshgrid(np.arange(8, image.width, 16), np.arange(8, image.height, 16))
         pixels = np.column_stack([columns.ravel(), rows.ravel()])
+        if empty:
+            pixels = pixels[pixels[:, 1] == 8 + image.height // 32 * 16]
         found = partners(pixels)
         x, y = image.width / 2, image.height / 2
         start, end = partners(np.array([[x, y], [x + 1, y]]))
         scale, turn = np.linalg.norm(end - start), np.degrees(np.arctan2(*(end - start)[::-1]))
-        wrong = self.random.random(len(pixels)) < 1 / 3
+        wrong = self.random.random(len(pixels)) > (exact if precise else rough)
         if not 1 / 1.5 < scale < 1.5 or abs(turn) > 30:
             wrong[:] = True
         wrong |= ((found < 0) | (found > (window.width, window.height))).any(axis=1)
@@ -70,7 +82,7 @@ class Oracle:
         return Matches(pixels, found + self.random.normal(0, 0.5 if precise else 3, found.shape), np.ones(len(pixels)))
 
 
-def placed(rotation: float = 0, units: float = 2, centre: tuple = (0, 0)) -> Callable[[np.ndarray], np.ndarray]:
+def placed(rotation: float = 0, units: float = 2, centre: tuple = (0, 0)) -> Place:
     """The true place of an image: turned clockwise, `units` metres per pixel."""
 
     def place(pixels: np.ndarray) -> np.ndarray:
@@ -81,13 +93,13 @@ def placed(rotation: float = 0, units: float = 2, centre: tuple = (0, 0)) -> Cal
     return place
 
 
-def align(truth, view=VIEW, renders=(MapPart,), progress=lambda fraction, message: None):
+def align(truth, view=VIEW, renders=(MapPart,), progress=lambda fraction, message: None, corners=CORNERS):
     """Align the image, and return the worst error at its corners in pixels, and which map was used."""
     aligner = Aligner(Oracle(), np.zeros((64, 64), np.uint8), renders, progress)
     aligner.image, aligner.size = Image(truth), SIZE
     points, reference = aligner.align(view)
     transform = TRANSFORMS[best_kind(points.pixels, points.coordinates, SIZE)](points.pixels, points.coordinates)
-    return transform.residuals(CORNERS, truth(CORNERS)).max() / 2, reference
+    return transform.residuals(corners, truth(corners)).max() / 2, reference
 
 
 @pytest.mark.parametrize(
@@ -118,6 +130,21 @@ def test_picks_the_map_that_shows_the_place():
     assert align(placed(), renders=(elsewhere, MapPart))[1] == 1
 
 
+@pytest.mark.parametrize(("truth", "centred"), [(placed(90, 1), False), (placed(0, 8), True)])
+def test_goes_on_until_it_is_certain(truth, centred):
+    """One of the maps has a similar road where the image is expected."""
+    similar = partial(MapPart, rough=1, empty=True, seems=placed())
+    error, reference = align(truth, VIEW._replace(centred=centred), (similar, MapPart))
+    assert error < 3
+    assert reference == 1
+
+
+def test_picks_the_map_that_matches_more_of_the_image():
+    """Both show the place, but the search notices it only on the other one."""
+    deceptive, better = partial(MapPart, precise=0.06), partial(MapPart, rough=0)
+    assert align(placed(), renders=(deceptive, better))[1] == 1
+
+
 def test_follows_distortions():
     def bent(pixels):
         x, y = (pixels / SIZE).T
@@ -126,12 +153,34 @@ def test_follows_distortions():
     assert align(bent)[0] < 3
 
 
+def test_photo_of_a_map_on_a_table():
+    def photographed(pixels):
+        x, y = (pixels / SIZE - 0.5).T
+        coordinates = placed()(pixels) / (1 + 0.3 * y + 0.1 * x)[:, None]
+        coordinates[(np.abs(x) > 0.36) | (np.abs(y) > 0.36)] = 1e6  # there is the table
+        return coordinates
+
+    assert align(photographed, corners=0.7 * CORNERS + 0.15 * SIZE)[0] < 5
+
+
+def test_a_single_road_is_enough():
+    """Although it doesn't tell how high the image is."""
+    assert align(placed(), renders=[partial(MapPart, empty=True)])[0] < 3
+
+
 def test_gives_up_if_nothing_matches():
-    fractions = []
     with pytest.raises(GeoreferencingError, match="don't match"):
-        align(placed(centre=(1e6, 0)), progress=lambda fraction, _: fractions.append(fraction))
-    assert fractions == sorted(fractions)
-    assert fractions[-1] <= 1
+        align(placed(centre=(1e6, 0)))
+
+
+def test_matches_that_agree_by_chance_are_not_enough():
+    """Some always do, even if none is right."""
+    steps = []
+    with pytest.raises(GeoreferencingError, match="don't match"):
+        align(placed(), renders=[partial(MapPart, precise=0)], progress=lambda *step: steps.append(step))
+    assert "Refining" in [message for _, message in steps]
+    assert steps == sorted(steps, key=lambda step: step[0])  # no progress is lost
+    assert 0.5 < steps[-1][0] < 1
 
 
 def test_progress_can_stop_it():

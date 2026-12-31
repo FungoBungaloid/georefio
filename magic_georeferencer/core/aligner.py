@@ -6,11 +6,13 @@ factor of about 1.5 in scale. So the work is split into three steps:
 1. *Search*: match coarsely at several scales and rotations until one of them makes
    sense, i.e. until matches from all over the image agree on one transformation.
 2. *Refine*: warp the image onto the map with that transformation and match again.
-   Both pictures now look alike, which is where the network is most precise.
+   Both pictures now look alike, which is where the network is most precise. Of
+   several maps, the one that matches more of the image wins.
 3. *Detail*: repeat step 2 for parts of a large image, at a higher resolution.
 """
 
 from collections.abc import Sequence
+from functools import partial
 from typing import Callable, NamedTuple, Optional
 
 import numpy as np
@@ -18,7 +20,7 @@ import numpy as np
 from ..matchanything.network import CELL, STRIDE, Features, Network
 from .errors import GeoreferencingError
 from .imaging import Pyramid, to_gray
-from .robust import best_kind, block_weights, find_similarity, fit_robust
+from .robust import are_few, best_kind, block_weights, find_similarity, fit_robust, is_tilted
 from .transforms import TRANSFORMS, Transform
 
 SIZE = 832  # pixels along the longer side of what the network sees; it was trained at this size
@@ -109,13 +111,15 @@ class Aligner:
     `progress(fraction, message)` is called often; raise an exception from it to stop.
     """
 
-    # Support is the number of image blocks, out of 100, with matches that agree. On real maps
-    # and photos, unrelated places reached 5 when searching and 2 after refining. The same
-    # place at a wrong rotation can reach 50: street grids look alike from all sides.
+    # Support is the number of image blocks, out of 100, with matches that agree. With real maps and photos,
+    # the right place had as little as 4.5 when searching, and wrong ones had up to 11. Refining tells them
+    # apart: few wrong places got beyond 20, and none beyond 37.
     WEAK = 4.0  # search results with less support are ignored
     STRONG = 9.0  # and those with this much are refined before trying anything else
     ACCEPT = 7.0  # support needed after refining ...
-    CERTAIN = 60.0  # ... and to do without comparing other rotations
+    AGREEMENT = 0.2  # ... also as a part of all blocks with matches, ...
+    CERTAIN = 40.0  # ... to do without other sizes and rotations, ...
+    GOOD = 80.0  # ... and to do without looking at the same place on other maps
 
     def __init__(
         self,
@@ -129,45 +133,45 @@ class Aligner:
         self.size = np.array([self.image.width, self.image.height])
         self.renders = renders
         self.progress = progress
-        self._attempts = 0
-        self._map_features: dict[tuple[int, Window], Features] = {}
+        self._done = 0.0
+        self._features: dict[tuple, Features] = {}  # of pictures that several attempts share
 
     def align(self, view: View) -> tuple[Points, int]:
         """Matching points from all over the image, and the index of the map they were found on."""
         scales = WIDE_SCALES if view.centred else SCALES
         best = self._search(view, [(0, scale) for scale in scales], eager=True)
-        if best is None or best.support < self.CERTAIN:
-            for scale in scales[:3]:
-                rotated = self._search(view, [(rotation, scale) for rotation in ROTATIONS])
-                best = max(filter(None, (best, rotated)), key=lambda result: result.support, default=None)
-                if best:
-                    break
+        for scale in scales[:3]:
+            if best and best.support >= self.CERTAIN:
+                break
+            best = self._search(view, [(rotation, scale) for rotation in ROTATIONS], best)
         if best is None:
             raise GeoreferencingError(
                 "The image and the map don't match. Do they show the same place, in roughly the "
                 "same size? If so, another reference map may work better."
             )
+        # The search may have noticed the place on one map only, although another one shows more of it.
+        place = self._linear(best.points)
+        others = [Candidate(0, place, i) for i in range(len(self.renders)) if i != best.reference]
+        best = self._refine_best(others, best, self.GOOD)
         return self._add_detail(best.points, best.reference), best.reference
 
     # --- search ---
 
-    def _search(self, view: View, attempts: list[tuple[float, float]], eager: bool = False) -> Optional[Alignment]:
-        """The best result for several rotations and scales, or the first one that holds up if `eager`."""
+    def _search(
+        self, view: View, attempts: list[tuple[float, float]], best: Optional[Alignment] = None, eager: bool = False
+    ) -> Optional[Alignment]:
+        """The best of `best` and the results for several rotations and scales, or the first certain one if `eager`."""
         candidates: list[Candidate] = []
-        self._map_features.clear()
+        self._features.clear()
         for rotation, scale in attempts:
-            self.progress(
-                0.5 * self._attempts / (len(SCALES) + 3 * len(ROTATIONS)),
-                f"Searching (rotation {rotation}°, scale {scale:g})",
-            )
-            self._attempts += 1
+            self._report(f"Searching (rotation {rotation}°, scale {scale:g})")
             candidates += self._try(view, rotation, scale)
             if eager and any(candidate.support >= self.STRONG for candidate in candidates):
-                result = self._refine_best(candidates)
-                if result:
-                    return result
+                best = self._refine_best(candidates, best)
+                if best and best.support >= self.CERTAIN:
+                    return best
                 candidates = []
-        return self._refine_best(candidates)
+        return self._refine_best(candidates, best)
 
     def _try(self, view: View, rotation: float, scale: float) -> list[Candidate]:
         """Match coarsely with each map, assuming that the view is off by a rotation and a scale."""
@@ -176,14 +180,13 @@ class Aligner:
         extent = _rotated_extent(self.size * units, rotation)
         reach = (extent if view.centred else np.maximum(extent, (view.width, view.height))) * MARGIN / 2
         window = Window.covering(view.x - reach[0], view.y - reach[1], view.x + reach[0], view.y + reach[1], SIZE)
-        matrix, width, height = self._rotated_canvas(rotation, window.pixel_size / units)
-        image_features = self._coarse_features(self.image.sample(matrix, width, height))
+        density = round(window.pixel_size / units, 9)  # rounded to recognize pictures that were used before
+        matrix, width, height = self._rotated_canvas(rotation, density)
+        image_features = self._coarse_features((rotation, density), partial(self.image.sample, matrix, width, height))
         candidates = []
         for reference in range(len(self.renders)):
-            if (reference, window) not in self._map_features:  # several attempts share them
-                self._map_features[reference, window] = self._coarse_features(self._draw_map(window, reference))
-            matches = self.network.match(image_features, self._map_features[reference, window], precise=False)
-            points = self._collect(matches, matrix, window)
+            map_features = self._coarse_features((window, reference), partial(self._draw_map, window, reference))
+            points = self._collect(self.network.match(image_features, map_features, precise=False), matrix, window)
             transform, support = find_similarity(
                 points.pixels,
                 points.coordinates,
@@ -195,9 +198,11 @@ class Aligner:
                 candidates.append(Candidate(support, transform, reference))
         return candidates
 
-    def _coarse_features(self, picture: np.ndarray) -> Features:
+    def _coarse_features(self, key: tuple, draw: Callable[[], np.ndarray]) -> Features:
         """Without the fine ones, which are most of the data and don't matter for the search."""
-        return self.network.features(picture)._replace(quarter=None, half=None)
+        if key not in self._features:
+            self._features[key] = self.network.features(draw())._replace(quarter=None, half=None)
+        return self._features[key]
 
     def _rotated_canvas(self, rotation: float, density: float) -> tuple[np.ndarray, int, int]:
         """The placement and size of a canvas that shows the whole image, rotated clockwise.
@@ -212,45 +217,46 @@ class Aligner:
 
     # --- refine ---
 
-    def _refine_best(self, candidates: list[Candidate]) -> Optional[Alignment]:
-        best = None
+    def _refine_best(
+        self, candidates: list[Candidate], best: Optional[Alignment] = None, enough: float = CERTAIN
+    ) -> Optional[Alignment]:
+        """The best of `best` and the most promising candidates, which are tried until there is `enough` support."""
         for candidate in sorted(candidates, reverse=True, key=lambda c: c.support)[:3]:
+            if best and best.support >= enough:
+                break
             result = self._refine(candidate)
             if result and (best is None or result.support > best.support):
                 best = result
-            if best and best.support >= self.CERTAIN:
-                break
         return best
 
     def _refine(self, candidate: Candidate) -> Optional[Alignment]:
         """Match the whole image again under a rough transformation; None if it doesn't hold up."""
-        best, support = None, 0.0
-        points = self._rematch(candidate.transform, candidate.reference, "affine", 0.05)
+        best, support, agreement = None, 0.0, 0.0
+        points = self._consistent(self._rematch(candidate), candidate.transform, "affine", 0.05)
         while points and support < 50:  # a faint match can still get better as the alignment does
-            transform = TRANSFORMS["affine"](points.pixels, points.coordinates)
-            points = self._rematch(transform, candidate.reference, None, 0.02)
+            transform = self._linear(points)
+            matches = self._rematch(candidate._replace(transform=transform))
+            points = self._consistent(matches, transform, None, 0.02)
             if points is None or self._support(points) < 1.1 * support:
                 break
             support = self._support(points)
+            agreement = support / self._support(matches)
             best = Alignment(support, points, candidate.reference)
-        return best
+        return best if agreement >= self.AGREEMENT else None
 
-    def _rematch(self, transform: Transform, reference: int, kind: Optional[str], tolerance: float) -> Optional[Points]:
-        self.progress(0.55, "Refining")
-        return self._consistent(
-            self._match_region(transform, np.zeros(2), self.size, reference), transform, kind, tolerance
-        )
+    def _rematch(self, candidate: Candidate) -> Points:
+        self._report("Refining")
+        return self._match_region(candidate.transform, np.zeros(2), self.size, candidate.reference)
 
     def _add_detail(self, points: Points, reference: int) -> Points:
         """Replace the matches of a large image by more precise ones."""
         if self.size.max() < 1.5 * SIZE:
             return points
-        transform = TRANSFORMS[best_kind(points.pixels, points.coordinates, self.size)](
-            points.pixels, points.coordinates
-        )
+        kind = best_kind(points.pixels, points.coordinates, self.size)
+        transform = TRANSFORMS[kind](points.pixels, points.coordinates)
         found = []
         for i, corner in enumerate([(0, 0), (1, 0), (0, 1), (1, 1)]):
-            self.progress(0.6 + 0.1 * i, f"Matching details ({i + 1}/4)")
+            self._report(f"Matching details ({i + 1}/4)")
             top_left = np.array(corner) * 0.45 * self.size
             found.append(self._match_region(transform, top_left, top_left + 0.55 * self.size, reference))
         finer = self._consistent(Points(*map(np.concatenate, zip(*found))), transform, None, 0.015)
@@ -285,6 +291,10 @@ class Aligner:
         limit = tolerance * max(np.linalg.norm(right - left), np.linalg.norm(bottom - top))
         if kind is None:
             near = points.where(start.residuals(points.pixels, points.coordinates) < 2 * limit)
+            tilted = points.where(fit_robust("projective", points.pixels, points.coordinates, limit, start)[1])
+            # In wrong places, up to a quarter of the matches agree on some perspective by chance.
+            if len(tilted.score) > 0.3 * len(points.score) and is_tilted(tilted.pixels, tilted.coordinates, self.size):
+                near = tilted  # `start` only fits the middle of such photos
             if len(near.score) < 10:
                 return None
             kind = best_kind(near.pixels, near.coordinates, self.size)
@@ -293,6 +303,16 @@ class Aligner:
         return points if self._support(points) >= self.ACCEPT else None
 
     # --- helpers ---
+
+    def _report(self, message: str) -> None:
+        """Say what comes next. How many steps there will be is unknown, so each one takes a tenth of what is left."""
+        self.progress(self._done, message)
+        self._done += 0.1 * (1 - self._done)
+
+    def _linear(self, points: Points) -> Transform:
+        """How to warp the whole image for matching it again."""
+        kind = "similarity" if are_few(points.pixels, self.size) else "affine"
+        return TRANSFORMS[kind](points.pixels, points.coordinates)
 
     def _support(self, points: Points) -> float:
         """The number of image blocks, out of 100, in which there are points."""

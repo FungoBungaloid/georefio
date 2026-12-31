@@ -102,8 +102,11 @@ old maps and aerial photos on the web, expects them in more or less wrong places
 truth. Please use it before and after every change to the matching. All of it takes some hours, but words select a part:
 
 ```bash
-micromamba run -n qgis python tools/benchmark.py bern rough
+micromamba run -n qgis python tools/benchmark.py tuning rough
 ```
+
+There are two groups of images. Improve the matching with those called `tuning`. In the end, `control` shows whether it
+has also become better for images that you haven't looked at.
 
 ## Releasing a version
 

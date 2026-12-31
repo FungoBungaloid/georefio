@@ -3,10 +3,10 @@
 
 Usage, with the Python of QGIS:  python tools/benchmark.py [word ...]
 
-Images are cut out of old maps and aerial photos on the web, and matched with today's online maps.
-The plugin is told a more or less wrong place, and what it finds is compared with the true one.
-Words select some of the attempts, for example "rough" or "bern 1870". All of them take some hours.
-What is downloaded is kept in `tools/.benchmark` for the next time.
+Images are cut out of old maps and aerial photos on the web, and matched with today's online maps. The plugin is told a
+more or less wrong place, and what it finds is compared with the true one. Words select some of the attempts, for
+example "rough", "bern 1870" or "control". All of them take some hours. What is downloaded is kept in
+`tools/.benchmark` for the next time.
 """
 
 import os
@@ -49,6 +49,7 @@ from magic_georeferencer.core.raster import read_image  # noqa: E402
 CACHE = Path(__file__).parent / ".benchmark"
 AREA = 2048  # pixels along each side of a place
 IMAGE = np.array([900, 702])  # width and height of the images that are cut out of it
+PHOTO = np.array([1260, 980])  # and of photos that show them on a table
 CORRECT = 0.03  # largest error of a correct result, in relation to the width of the image
 
 SWISSTOPO = "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo"
@@ -82,9 +83,11 @@ class Place(NamedTuple):
     latitude: float
     zoom: int
     sources: tuple[str, ...]
+    shift: tuple[float, float] = (0, 0)  # of the old map: by how many pixels it is too far to the left and too high
 
 
-PLACES = {
+# The settings of the aligner were chosen with these images ...
+TUNING = {
     "Bern": Place(7.447, 46.948, 14, ("1870", "1900", "1930", "1960", "1990")),
     "Lucerne": Place(8.29, 47.045, 14, ("1870", "1900", "1930", "1960")),
     "Emmental": Place(7.78, 46.94, 14, ("1900", "1960")),
@@ -100,6 +103,25 @@ PLACES = {
     "Ames from above": Place(-93.60, 42.02, 15, ("photo",)),
     "Boulder from above": Place(-105.25, 40.01, 16, ("photo",)),
 }
+# ... and these show whether they suit others, too. That only works as long as nothing is adapted to them.
+CONTROL = {
+    "Zurich": Place(8.54, 47.375, 14, ("1870", "1930")),
+    "Fribourg": Place(7.155, 46.805, 14, ("1900", "1960")),
+    "Chur": Place(9.53, 46.85, 14, ("1870", "1930")),
+    "Lausanne": Place(6.63, 46.53, 14, ("1900",)),
+    "Winterthur": Place(8.73, 47.50, 14, ("1900", "1960")),
+    "Delemont": Place(7.345, 47.365, 14, ("1870",), (28, 45)),
+    "Sion": Place(7.36, 46.23, 14, ("1930",)),
+    "Madison": Place(-89.40, 43.07, 14, ("topo",)),
+    "Flagstaff": Place(-111.65, 35.20, 14, ("topo",)),
+    "Burlington": Place(-73.21, 44.48, 14, ("topo",)),
+    "Winterthur from above": Place(8.73, 47.50, 16, ("1946",)),
+    "Fribourg from above": Place(7.16, 46.80, 16, ("1946",)),
+    "Thun from above": Place(7.63, 46.755, 16, ("1946",)),
+    "Madison from above": Place(-89.40, 43.05, 16, ("photo",)),
+    "Flagstaff from above": Place(-111.65, 35.20, 16, ("photo",)),
+}
+PLACES = {**TUNING, **CONTROL}
 
 
 class Situation(NamedTuple):
@@ -109,6 +131,7 @@ class Situation(NamedTuple):
     down: float
     size: float  # in relation to the true size
     rotation: float  # degrees, clockwise
+    on_table: bool = False  # whether the image is a print, photographed at an angle
 
 
 SITUATIONS = {
@@ -119,6 +142,7 @@ SITUATIONS = {
     "turned by 25": Situation(0.10, 0.08, 1.2, 25),
     "turned by 90": Situation(-0.08, 0.10, 1.15, 90),
     "upside down": Situation(0.05, 0.10, 1.2, 178),
+    "on a table": Situation(0.10, -0.08, 1.2, 5, on_table=True),
     "elsewhere": Situation(0, 0, 1, 0),  # in another place, so that nothing should be found
 }
 
@@ -155,11 +179,27 @@ def picture_of(name: str, source: TileSource) -> Path:
     return file
 
 
+def print_pixels(photo_pixels: np.ndarray) -> np.ndarray:
+    """What is where in a photo of a print on a table. The upper edge of the print is further away."""
+    offsets = photo_pixels - PHOTO / 2
+    return IMAGE / 2 + offsets / (1 + 0.3 * offsets[:, 1:] / PHOTO[1])
+
+
+def photograph(image: np.ndarray) -> np.ndarray:
+    rows, columns = np.indices(PHOTO[::-1])
+    column, row = np.floor(print_pixels(np.column_stack([columns.ravel(), rows.ravel()]) + 0.5)).astype(int).T
+    inside = (column >= 0) & (row >= 0) & (column < IMAGE[0]) & (row < IMAGE[1])
+    photo = np.full(PHOTO.prod(), 90, np.uint8)  # the table
+    photo[inside] = image[row[inside], column[inside]]
+    return photo.reshape(PHOTO[::-1])
+
+
 def attempt(network, name: str, source: TileSource, title: str) -> Result:
     situation, place = SITUATIONS[title], name
     if title == "elsewhere":
-        similar = [other for other in PLACES if abs(PLACES[other].zoom - PLACES[name].zoom) <= 1 and other != name]
-        place = similar[(list(PLACES).index(name) + 3) % len(similar)]
+        group = CONTROL if name in CONTROL else TUNING
+        similar = [other for other in group if abs(group[other].zoom - group[name].zoom) <= 1 and other != name]
+        place = similar[(list(group).index(name) + 3) % len(similar)]
     area = area_of(PLACES[place])
 
     basemaps = []
@@ -175,9 +215,12 @@ def attempt(network, name: str, source: TileSource, title: str) -> Result:
     linear = np.array([[cos, -sin], [sin, cos]])
     matrix = np.column_stack([linear, centre - linear @ (IMAGE / 2)])  # from the image to the area
     pixels = Pyramid(to_gray(read_image(picture_of(name, source), AREA))).sample(matrix, *IMAGE)
+    size, to_image = IMAGE, lambda points: points
+    if situation.on_table:
+        pixels, size, to_image = photograph(pixels), PHOTO, print_pixels
 
     expected = area.to_map(centre + IMAGE[0] * np.array([situation.right, situation.down]))
-    location = Location(View(*expected, *(IMAGE * situation.size * area.pixel_size)), "the benchmark")
+    location = Location(View(*expected, *(size * situation.size * area.pixel_size)), "the benchmark")
     with tempfile.TemporaryDirectory() as folder:
         image = Path(folder) / "image.png"
         array_to_image(np.dstack([pixels, pixels, pixels, np.full_like(pixels, 255)])).save(str(image))
@@ -191,8 +234,9 @@ def attempt(network, name: str, source: TileSource, title: str) -> Result:
     details = f"{solution.coverage:4.0%} covered, {solution.transform.kind}, {solution.match.basemap}"
     verdict = "WRONG" if solution.reliable else "wrong, flagged"
     if title != "elsewhere":
-        grid = np.stack(np.meshgrid(*(np.linspace(0.08, 0.92, 7) * side for side in IMAGE)), axis=-1).reshape(-1, 2)
-        offsets = solution.transform(grid) - area.to_map(grid @ linear.T + matrix[:, 2])
+        grid = np.stack(np.meshgrid(*(np.linspace(0.08, 0.92, 7) * side for side in size)), axis=-1).reshape(-1, 2)
+        grid = grid[(np.abs(to_image(grid) / IMAGE - 0.5) < 0.5).all(axis=1)]  # not the table
+        offsets = solution.transform(grid) - area.to_map(to_image(grid) @ linear.T + matrix[:, 2] + PLACES[name].shift)
         error = np.sqrt((offsets**2).sum(axis=1).mean()) / area.pixel_size / IMAGE[0]
         details = f"error {error:6.2%}, {details}"
         verdict = "correct" if error < CORRECT else verdict
@@ -208,13 +252,14 @@ def main(words: list[str]) -> None:
     network = runtime.load_network()
     results: dict[str, list[Result]] = defaultdict(list)
     for name, place in PLACES.items():
+        group = "control" if name in CONTROL else "tuning"
         for source in place.sources:
             for title in SITUATIONS:
-                label = f"{name} {source}, {title}"
+                label = f"{name} {source}, {title} ({group})"
                 if all(word.lower() in label.lower() for word in words):
                     result = attempt(network, name, SOURCES[source], title)
                     results[title].append(result)
-                    print(f"{label:40}{result.verdict:16}{result.details:70}{result.seconds:4.0f} s", flush=True)
+                    print(f"{label:52}{result.verdict:16}{result.details:70}{result.seconds:4.0f} s", flush=True)
 
     verdicts = ("correct", "wrong, flagged", "WRONG", "not found")
     print("\n" + " " * 20 + "".join(f"{verdict:>16}" for verdict in (*verdicts, "seconds")))

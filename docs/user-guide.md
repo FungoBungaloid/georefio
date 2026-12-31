@@ -53,11 +53,12 @@ zoom quickly even in large scans.
 
 ![The georeferenced map with its matches](images/matches.jpg)
 
-The panel tells you what the result is based on, for example: *96% of the image matches OpenStreetMap. Average
-deviation: 83 m (11.7 pixels), 857 matches.*
+The panel tells you what the result is based on, for example: *98% of the image matches OpenStreetMap. Average
+deviation: 88 m (12.3 pixels), 859 matches.*
 
 - **How much of the image matches** is the best sign of a good result. Above 60%, the plugin says *Done*. Below, it asks
-  you to check: the result can still be right, but parts without matches may be off.
+  you to check: the result can still be right, but parts without matches may be off. Wide margins count as such parts,
+  too, and so does the table in a photo of a paper map.
 - **The average deviation** is the distance between the matches and the fitted transformation. For an old map, this is
   mostly the accuracy of the old survey.
 
@@ -137,7 +138,7 @@ opens them in the panel, and what you do there counts as the result.
 
 ### Large jobs
 
-Matching one image takes between 30 and 150 tiles of an online map. The servers of OpenStreetMap are paid for by
+Matching one image takes between 30 and 200 tiles of an online map. The servers of OpenStreetMap are paid for by
 donations, and [their rules](https://operations.osmfoundation.org/policies/tiles/) don't allow heavy use. For hundreds
 of images, please match with a layer of your own: a map service that you may use for this purpose, or a map that is
 stored on your computer.
@@ -221,10 +222,11 @@ matches everywhere, *Thin plate spline* may follow them better.
 **“The reference map is empty here.”** The chosen layer doesn't cover this place, or QGIS can't reach the map server. If
 *Loading the map* takes minutes, a server doesn't answer, for example because of a firewall. Then choose another map.
 
-**The download fails.** It uses the network settings of QGIS (*Settings > Options > Network*), including the proxy. For
-a computer without internet access, do the download on another one with the same system and version of QGIS. Then copy
-the folder `magic_georeferencer` from the user profile (*Settings > User Profiles > Open Active Profile Folder*) to the
-same place on the other computer.
+**The download fails.** It uses the network settings of QGIS (*Settings > Options > Network*), including the proxy.
+Firewalls have to let it reach `pypi.org`, `files.pythonhosted.org`, `huggingface.co` and `*.hf.co`. For a computer
+without internet access, do the download on another one with the same system and version of QGIS. Then copy the folder
+`magic_georeferencer` from the user profile (*Settings > User Profiles > Open Active Profile Folder*) to the same place
+on the other computer.
 
 **It is slow.** Matching takes all the power of the processor for up to two minutes. It is quicker if the image lies the
 right way round from the start, and with only one reference map. On Windows, *Options* has a switch for using the
