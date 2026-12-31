@@ -154,7 +154,7 @@ class ThinPlateSpline(Transform):
         return _with_ones(points) @ self._affine + bend
 
 
-TRANSFORMS: dict[str, type] = {
+TRANSFORMS: dict[str, type[Transform]] = {
     t.kind: t for t in (Similarity, Affine, Projective, Polynomial2, Polynomial3, ThinPlateSpline)
 }
 

@@ -284,7 +284,7 @@ def scan_of(sheet: str) -> tuple[Path, np.ndarray, Callable[[np.ndarray], np.nda
     """The file, its size, and the function that tells where its pixels belong on the map."""
     file = CACHE / f"{sheet[3:]}.tif"
     if not file.exists():
-        content, problem = fetch(f"{USGS}/{quote(sheet)}_geo.tif")
+        content, problem = fetch(f"{USGS}/{quote(sheet)}_geo.tif", {})
         assert not problem, problem
         CACHE.mkdir(exist_ok=True)
         file.write_bytes(content)
