@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import town
 from qgis.core import QgsApplication, QgsProcessingContext, QgsProcessingFeedback, QgsProject, QgsRasterLayer
-from qgis.PyQt.QtCore import QCoreApplication, QEvent
+from qgis.PyQt.QtCore import QCoreApplication, QEvent, Qt
 
 import magic_georeferencer
 from magic_georeferencer.core.basemaps import automatic_sources, tile_sources
@@ -41,6 +41,22 @@ def test_menu(plugin, iface):
     toolbar_action = iface.addToolBarIcon.call_args[0][0]
     toolbar_action.trigger()
     assert not plugin._panel.isVisible()
+
+
+def test_panel_returns_to_where_it_was(iface, known_answer):
+    window, left = iface.mainWindow(), Qt.DockWidgetArea.LeftDockWidgetArea
+    for _ in "first start of QGIS", "second start":
+        plugin = magic_georeferencer.classFactory(iface)
+        plugin.initGui()
+        plugin._open_panel()
+        area = window.dockWidgetArea(plugin._panel)
+        window.addDockWidget(left, plugin._panel)
+        plugin._panel.close()
+        state = window.saveState()
+        plugin.unload()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        window.restoreState(state)
+    assert area == left
 
 
 def test_layer_menu(plugin, iface, plan, wait):

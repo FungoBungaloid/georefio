@@ -46,7 +46,7 @@ class Panel(QgsDockWidget):
 
     def __init__(self, iface, open_batch: Callable[[Sequence[Path]], None]):
         super().__init__("Magic Georeferencer", iface.mainWindow())
-        self.setObjectName("MagicGeoreferencerPanel")  # by which QGIS remembers where the panel was
+        self.setObjectName("MagicGeoreferencerPanel")  # by which Qt remembers where the panel was
         self.setAcceptDrops(True)
         self._canvas = iface.mapCanvas()
         self._open_batch = open_batch
@@ -88,6 +88,8 @@ class Panel(QgsDockWidget):
         area.setWidgetResizable(True)
         area.setFrameShape(QScrollArea.Shape.NoFrame)
         area.setWidget(content)
+        # Wide enough for everything that will be shown, so that nothing has to be scrolled sideways
+        area.setMinimumWidth(content.minimumSizeHint().width() + area.verticalScrollBar().sizeHint().width())
         self.setWidget(area)
         self._canvas.layersChanged.connect(self._refresh)
         self.visibilityChanged.connect(self._refresh)

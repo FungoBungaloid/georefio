@@ -76,7 +76,8 @@ class Plugin:
             from .ui.panel import Panel
 
             self._panel = Panel(self._iface, self._open_batch)
-            self._iface.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._panel)
+            if not self._iface.mainWindow().restoreDockWidget(self._panel):  # to where it was the last time
+                self._iface.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._panel)
         self._panel.setUserVisible(True)
         if image:
             self._panel.open(image, target)

@@ -71,6 +71,15 @@ def test_other_options_change_the_result_without_matching_again(positioned, monk
     wait(lambda: [layer.crs().authid() for layer in layers("old plan_georef")] == ["EPSG:4326"])
 
 
+def test_nothing_has_to_be_scrolled_sideways(positioned, iface, wait):
+    iface.mainWindow().resizeDocks([positioned], [50], Qt.Orientation.Horizontal)
+    positioned._options.setCollapsed(False)
+    press(positioned, "Georeference")
+    wait(lambda: "Done." in text_of(positioned))
+    area = positioned.widget()
+    assert area.viewport().width() >= area.widget().minimumSizeHint().width()
+
+
 def test_only_preferences_are_kept_for_the_next_image(positioned, plan):
     positioned._options.setCollapsed(False)
     choose(positioned, TRANSFORMS["affine"].label)
