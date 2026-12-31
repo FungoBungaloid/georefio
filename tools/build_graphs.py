@@ -11,7 +11,7 @@ the graphs (about 200 KB) and downloads the weights once.
 Why not simply use Hugging Face ``transformers``? It would pull in about 2 GB of
 PyTorch, and its port of this model returns wrong matches (checked up to 5.27):
 the two halves of its match table are indexed by different images, so pairs are
-scrambled unless both images are already aligned, and the fine stage normalises
+scrambled unless both images are already aligned, and the fine stage normalizes
 over the wrong axis. These graphs follow the authors' reference implementation.
 
     backbone.onnx   image[H,W] uint8            -> c [1,256,H/8,W/8], f4 [1,128,H/4,W/4], f2 [1,64,H/2,W/2]
