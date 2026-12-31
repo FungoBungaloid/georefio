@@ -46,7 +46,7 @@ LATITUDE = ("lat", "latitude", "y", "gps_lat", "center_lat")
 OUTLINE = ("wkt", "geometry", "geom")
 WIDTH = ("width_m", "extent_m", "footprint_m", "coverage_m", "width", "extent")
 ROTATION = ("rotation", "heading", "yaw", "bearing", "azimuth")
-NOT_NAMES = {*LONGITUDE, *LATITUDE, *OUTLINE, *WIDTH, *ROTATION}
+NOT_NAMES = {*LONGITUDE, *LATITUDE, *OUTLINE, *WIDTH, *ROTATION, "fid", "objectid"}
 
 
 class Location(NamedTuple):

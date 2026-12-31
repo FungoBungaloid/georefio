@@ -188,10 +188,11 @@ def test_table_with_outlines(tmp_path):
 def test_vector_layer(tmp_path):
     layer = tmp_path / "photos.geojson"
     geometry = {"type": "Point", "coordinates": BERN}
-    feature = {"type": "Feature", "geometry": geometry, "properties": {"file": "A.tif", "extent_m": 700}}
+    feature = {"type": "Feature", "geometry": geometry, "properties": {"fid": 1, "file": "A.tif", "extent_m": 700}}
     layer.write_text(json.dumps({"type": "FeatureCollection", "features": [feature]}))
-    image = picture(tmp_path / "a.jpg")
+    image, other = picture(tmp_path / "a.jpg"), picture(tmp_path / "1.jpg")
     assert is_at(Index(layer, [image], SWISS).locate(image), 700, 525)
+    assert Index(layer, [other], SWISS).locate(other) is None  # features are numbered automatically
 
 
 @pytest.fixture
