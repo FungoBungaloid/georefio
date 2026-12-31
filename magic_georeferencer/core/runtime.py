@@ -38,7 +38,7 @@ WEIGHTS_URL = (
     "7bd52a4d5e2ca0f7c4edfaa518a25fb1cd6eea47/model.safetensors"
 )
 WEIGHTS_SIZE = 64263488
-WEIGHTS_SHA256 = "2f9fab3e87396a9de84488cb08b1cc54c82ab9ba510c737cf0a0945c6354b859"
+WEIGHTS_SHA256 = "2f9fab3e87396a9de84488cb08b1cc54c82ab9ba510c737cf0a0945c6354b859"  # pragma: allowlist secret
 
 # On Windows the DirectML build runs on the CPU as well as on any graphics card.
 PACKAGE = "onnxruntime-directml" if sys.platform == "win32" else "onnxruntime"

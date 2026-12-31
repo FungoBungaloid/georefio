@@ -112,3 +112,5 @@ micromamba run -n qgis python tools/benchmark.py bern rough
    file and this section of the changelog.
 3. For the plugin manager of QGIS, upload the ZIP file to [plugins.qgis.org](https://plugins.qgis.org). This needs an
    OSGeo account, and an e-mail address in `metadata.txt` at which you can be reached. New plugins are reviewed first.
+   If someone asks about the binary `.onnx` files: they only describe the network and contain no code.
+   `tools/build_graphs.py` shows how they were made.
