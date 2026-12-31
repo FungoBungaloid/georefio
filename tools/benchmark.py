@@ -53,7 +53,7 @@ from magic_georeferencer.core.raster import read_image  # noqa: E402
 from magic_georeferencer.core.web import fetch  # noqa: E402
 
 CACHE = Path(__file__).parent / ".benchmark"
-AREA = 2048  # pixels along each side of a place
+AREA = 2048  # pixels along each side of a place; the stored maps are empty beyond, which online maps aren't
 IMAGE = np.array([900, 702])  # width and height of the images that are cut out of it
 PHOTO = np.array([1260, 980])  # and of photos that show them on a table
 CORRECT = 0.03  # largest error of a correct result, in relation to the width of the image
