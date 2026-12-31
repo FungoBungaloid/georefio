@@ -94,6 +94,7 @@ def internet(monkeypatch, tmp_path):
     package = io.BytesIO()
     with zipfile.ZipFile(package, "w") as archive:
         archive.writestr("onnxruntime/__init__.py", "")
+        archive.writestr("onnxruntime/tools/a_very_long_name.py", "")
     files = {"package": package.getvalue(), "weights": b"weights"}
     entry = index(*wheels("1.20.1", tag="any"))["files"][0]
     entry.update(url="package", size=len(files["package"]), hashes={"sha256": hash_of(files["package"])})
@@ -138,6 +139,7 @@ def test_install(internet):
     assert progress[-1][0] == 1
     assert not left_over.exists()
     assert not list(runtime.home().rglob("*.part"))
+    assert not list(runtime.home().rglob("a_very_long_name.py"))
 
     requests.clear()
     runtime.install()

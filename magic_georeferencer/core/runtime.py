@@ -234,6 +234,8 @@ def _unpack(wheel: bytes, target: Path) -> None:
     partial = target.parent / (target.name + ".part")
     shutil.rmtree(partial, ignore_errors=True)
     with zipfile.ZipFile(BytesIO(wheel)) as archive:
-        archive.extractall(partial)
+        # Nothing here needs the tools for developers, and some of their names can be too long for Windows.
+        needed = [name for name in archive.namelist() if not name.startswith("onnxruntime/tools/")]
+        archive.extractall(partial, needed)
     shutil.rmtree(target, ignore_errors=True)
     partial.rename(target)
