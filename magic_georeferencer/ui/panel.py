@@ -181,13 +181,16 @@ class Panel(QgsDockWidget):
     # --- from the image to its position ---
 
     def open(self, image: Path, target: Optional[Path] = None) -> None:
-        """Begin with an image, and maybe a file for its result."""
+        """Begin with an image, and maybe a file for its result. Nothing that is still going on gets interrupted."""
+        if self._jobs.busy:
+            return
         self._file.setFilePath("")  # so that the same image can be opened again
         self._file.setFilePath(str(image))
         self._target.setFilePath(str(target or target_of(image, image.parent)))
 
     def _load_image(self, text: str) -> None:
         image = Path(text)
+        self._matches_button.setChecked(False)  # or the next image would be matched with these points, too
         self._image = self._solution = None
         self._options.forget_transformation()
         self._jobs.say("")
@@ -341,7 +344,7 @@ class Panel(QgsDockWidget):
     # --- drag and drop ---
 
     def dragEnterEvent(self, event) -> None:
-        if dropped_files(event):
+        if dropped_files(event) and not self._jobs.busy:
             event.acceptProposedAction()
 
     def dropEvent(self, event) -> None:

@@ -97,13 +97,17 @@ def test_names_are_not_taken_for_markup(positioned, map_layer, wait):
     wait(lambda: "matches Town <1900>." in text_of(positioned))
 
 
-def test_looking_at_the_matches(positioned, wait):
+def test_looking_at_the_matches(positioned, plan, wait):
     press(positioned, "Georeference")
     wait(lambda: "Done." in text_of(positioned))
     press(positioned, "Show matches")
     (matches,) = layers("Matches of Köniz 1890.jpg")
     assert matches.featureCount() == 400
     press(positioned, "Show matches")
+    assert not layers("Matches of Köniz 1890.jpg")
+
+    press(positioned, "Show matches")
+    positioned.open(plan)  # or another image: it should be matched with the map, not with these points
     assert not layers("Matches of Köniz 1890.jpg")
 
 
@@ -255,6 +259,24 @@ def test_download_comes_first(panel, monkeypatch, wait):
 
     monkeypatch.setattr(runtime, "install", install)
     press(panel, "Download")
+    wait(lambda: "One download" not in text_of(panel))
+
+
+def test_opening_an_image_does_not_interrupt_the_download(panel, plan, monkeypatch, wait):
+    installed, finish = False, threading.Event()
+
+    def install(progress):
+        nonlocal installed
+        while not finish.wait(0.01):
+            progress(0.5, "Downloading the matching model")
+        installed = True
+
+    monkeypatch.setattr(runtime, "is_installed", lambda: installed)
+    monkeypatch.setattr(runtime, "install", install)
+    panel._refresh()
+    press(panel, "Download")
+    panel.open(plan)
+    finish.set()
     wait(lambda: "One download" not in text_of(panel))
 
 
