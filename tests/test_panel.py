@@ -7,10 +7,17 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 import town
-from qgis.core import QgsCoordinateReferenceSystem, QgsProject, QgsRectangle
-from qgis.PyQt.QtCore import QMimeData, Qt, QUrl
+from qgis.core import (
+    QgsCoordinateReferenceSystem,
+    QgsDirectoryItem,
+    QgsMimeDataUtils,
+    QgsProject,
+    QgsRasterLayer,
+    QgsRectangle,
+)
+from qgis.PyQt.QtCore import QMimeData, Qt
 from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
-from ui import choose, follow, press, text_of
+from ui import choose, drop, files, follow, press, text_of
 
 from magic_georeferencer.core import runtime
 from magic_georeferencer.core.aligner import View
@@ -287,13 +294,28 @@ def test_unreadable_image(panel, tmp_path, wait):
     wait(lambda: "⚠" in text_of(panel) and "broken.jpg" in text_of(panel))
 
 
-def test_dropping_files(panel, plan, tmp_path, wait):
-    def drop(*files):
-        data = QMimeData()
-        data.setUrls([QUrl.fromLocalFile(str(file)) for file in files])
-        panel.dropEvent(MagicMock(mimeData=lambda: data))
+@pytest.fixture(params=["panel", "field"])
+def target(request, panel):
+    """Where things are dropped."""
+    return panel if request.param == "panel" else panel._file.lineEdit()
 
-    drop(plan)
-    assert panel._file.filePath() == str(plan)
-    drop(plan, tmp_path)
+
+def test_dropping_files(target, panel, plan, tmp_path):
+    drop(target, files(plan, tmp_path))
     panel._open_batch.assert_called_once_with([plan, tmp_path])
+    drop(target, files(plan))
+    assert panel._file.filePath() == str(plan)
+
+
+def test_dropping_what_qgis_shows(target, panel, plan, tmp_path):
+    folder = QgsDirectoryItem(None, "", str(tmp_path), str(tmp_path))
+    drop(target, QgsMimeDataUtils.encodeUriList(folder.mimeUris()))
+    panel._open_batch.assert_called_once_with([tmp_path])
+    layer = QgsMimeDataUtils.Uri(QgsRasterLayer(str(plan)))
+    drop(target, QgsMimeDataUtils.encodeUriList([layer]))
+    assert panel._file.filePath() == str(plan)
+
+
+def test_dropping_something_else(panel):
+    with pytest.raises(AssertionError, match="not accepted"):
+        drop(panel, QMimeData())

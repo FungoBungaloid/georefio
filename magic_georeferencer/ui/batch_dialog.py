@@ -38,7 +38,7 @@ from .jobs import Job, JobBox
 from .layers import add_result, find_layers, remove_layers
 from .options import OptionsBox, ReferenceCombo, RememberingCombo, default_crs, setup_box
 from .vision_dialog import VisionDialog
-from .widgets import button, dropped_files, form, row
+from .widgets import FileField, accept_files, button, form, row
 
 IMAGE, POSITION, RESULT = range(3)  # columns
 ICONS = {"done": "/mIconSuccess.svg", "please check": "/mIconWarning.svg", "failed": "/mIconCritical.svg"}
@@ -105,7 +105,7 @@ class BatchDialog(QDialog):
         self._refresh()
 
     def _build_settings(self) -> QWidget:
-        self._index = QgsFileWidget()
+        self._index = FileField()
         self._index.setDialogTitle("Choose a list of positions")
         self._index.setFilter(
             "Tables and vector layers (*.csv *.tsv *.txt *.xlsx *.ods *.gpx *.geojson *.json *.gpkg *.shp *.kml *.kmz)"
@@ -136,7 +136,7 @@ class BatchDialog(QDialog):
             },
         )
         self._reference = ReferenceCombo(self._canvas)
-        self._folder = QgsFileWidget()
+        self._folder = FileField()
         self._folder.setStorageMode(QgsFileWidget.StorageMode.GetDirectory)
         self._folder.lineEdit().setPlaceholderText("Next to the images")
         self._folder.fileChanged.connect(lambda _: self._show_rows())
@@ -375,11 +375,11 @@ class BatchDialog(QDialog):
             self.add([Path(name)])
 
     def dragEnterEvent(self, event) -> None:
-        if dropped_files(event) and not self._locked:
-            event.acceptProposedAction()
+        if not self._locked:
+            accept_files(event)
 
     def dropEvent(self, event) -> None:
-        self.add(dropped_files(event))
+        self.add(accept_files(event))
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)

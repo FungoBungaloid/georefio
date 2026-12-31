@@ -1,10 +1,31 @@
 """Shortcuts for building layouts."""
 
+import os
 from pathlib import Path
 from typing import Any, Callable
 
+from qgis.core import QgsMimeDataUtils
+from qgis.gui import QgsFileWidget
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QLayout, QPushButton, QSlider, QVBoxLayout, QWidget
+
+
+class FileField(QgsFileWidget):
+    """Like the original, except that layers dropped on it stay in the project."""
+
+    def __init__(self):
+        super().__init__()
+        self.lineEdit().setAcceptDrops(False)
+        self.setAcceptDrops(True)
+
+    def dragEnterEvent(self, event) -> None:
+        files = accept_files(event)
+        wants_folder = self.storageMode() == QgsFileWidget.StorageMode.GetDirectory
+        if len(files) != 1 or files[0].is_dir() != wants_folder:
+            event.ignore()  # the window behind it may know what to do
+
+    def dropEvent(self, event) -> None:
+        self.setFilePath(str(accept_files(event)[0]))
 
 
 def text_label(text: str = "") -> QLabel:
@@ -47,9 +68,15 @@ def form(*rows: tuple[str, QWidget]) -> QWidget:
     return _filled(layout)
 
 
-def dropped_files(event) -> list[Path]:
-    """The files that a drag and drop event brings."""
-    return [Path(url.toLocalFile()) for url in event.mimeData().urls() if url.isLocalFile()]
+def accept_files(event) -> list[Path]:
+    """Accept a drag and drop event if it brings files or folders, also from the browser or the layers of QGIS."""
+    data = event.mimeData()
+    names = [url.toLocalFile() for url in data.urls()] or [uri.uri for uri in QgsMimeDataUtils.decodeUriList(data)]
+    files = [Path(name) for name in names if os.path.exists(name)]
+    if files:
+        event.setDropAction(Qt.DropAction.CopyAction)  # QGIS removes layers that are moved elsewhere
+        event.accept()
+    return files
 
 
 def _filled(layout: QLayout, *widgets: QWidget) -> QWidget:

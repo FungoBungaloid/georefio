@@ -10,7 +10,7 @@ import town
 from qgis.core import QgsProject, QgsRectangle
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtTest import QTest
-from ui import choose, press, text_of
+from ui import choose, drop, files, press, text_of
 
 from magic_georeferencer.core import batch, runtime
 from magic_georeferencer.core.aligner import View
@@ -83,6 +83,18 @@ def test_nothing_interrupts_the_search_for_images(dialog, images, monkeypatch, w
     found.set()
     wait(lambda: rows(dialog, POSITION) == ["Listed in positions.csv", "Unknown", "Unknown"])
     assert dialog._list_buttons.isEnabled()
+
+
+def test_dropping_files(iface, known_answer, images, wait):
+    folder, table = images[0].parent, images[0].with_name("positions.csv")
+    dialog = BatchDialog(iface, MagicMock())
+    dialog.show()
+    drop(dialog._index.lineEdit(), files(table))
+    drop(dialog._folder.lineEdit(), files(folder))
+    assert (dialog._index.filePath(), dialog._folder.filePath()) == (str(table), str(folder))
+    drop(dialog._index.lineEdit(), files(folder))  # isn't a table
+    wait(lambda: rows(dialog, POSITION) == ["Listed in positions.csv", "Unknown"])
+    dialog.unload()
 
 
 def test_images_from_several_folders_may_have_the_same_names(iface, plan, wait):

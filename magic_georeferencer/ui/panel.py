@@ -36,7 +36,7 @@ from .layers import add_matches, add_result, hide_layer, remove_layers
 from .options import OptionsBox, ReferenceCombo, default_crs, setup_box
 from .overlay import ImageOverlay
 from .vision_dialog import VisionDialog
-from .widgets import button, column, dropped_files, form, opacity_slider, row, text_label
+from .widgets import FileField, accept_files, button, column, form, opacity_slider, row, text_label
 
 PREVIEW_SIZE = 1500  # pixels
 
@@ -104,7 +104,7 @@ class Panel(QgsDockWidget):
     # --- layout ---
 
     def _build_image(self) -> QWidget:
-        self._file = QgsFileWidget()
+        self._file = FileField()
         self._file.setDialogTitle("Choose an image")
         self._file.setFilter(QgsProviderRegistry.instance().fileRasterFilters())
         self._file.lineEdit().setPlaceholderText("Choose an image or drop it here")
@@ -126,7 +126,7 @@ class Panel(QgsDockWidget):
             turn.clicked.connect(partial(lambda angle, _checked: self._overlay.turn(angle), degrees))
             turns.append(turn)
         self._reference = ReferenceCombo(self._canvas)
-        self._target = QgsFileWidget()
+        self._target = FileField()
         self._target.setStorageMode(QgsFileWidget.StorageMode.SaveFile)
         self._target.setFilter("GeoTIFF (*.tif)")
         self._target.setConfirmOverwrite(False)  # we ask later, whichever way the name was entered
@@ -344,11 +344,11 @@ class Panel(QgsDockWidget):
     # --- drag and drop ---
 
     def dragEnterEvent(self, event) -> None:
-        if dropped_files(event) and not self._jobs.busy:
-            event.acceptProposedAction()
+        if not self._jobs.busy:
+            accept_files(event)
 
     def dropEvent(self, event) -> None:
-        files = dropped_files(event)
+        files = accept_files(event)
         if len(files) == 1 and files[0].is_file():
             self.open(files[0])
         else:
