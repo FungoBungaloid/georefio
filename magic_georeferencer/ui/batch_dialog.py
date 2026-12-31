@@ -182,7 +182,9 @@ class BatchDialog(QDialog):
         self._look_up_positions()
 
     def _remove_selected(self) -> None:
-        for item in self._table.selectedItems():
+        items = self._table.selectedItems()
+        self._table.clearSelection()  # it would change with each item, which takes long if there are thousands
+        for item in items:
             del self._items[self._image_of(item)]
             self._table.takeTopLevelItem(self._table.indexOfTopLevelItem(item))
         self._refresh()
