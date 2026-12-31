@@ -43,6 +43,12 @@ the image is almost in the right place already. Of 24 test images that we placed
   of version 1 are deleted once you have used the new version with the same service.
 - New algorithms in the Processing toolbox, for models, scripts and the command line.
 
+Thanks to everyone who has reported problems, and to chaoranxie
+([#56](https://github.com/FungoBungaloid/georefio/pull/56)), MrChebur
+([#57](https://github.com/FungoBungaloid/georefio/pull/57)) and jeaneric
+([#58](https://github.com/FungoBungaloid/georefio/pull/58)). Their pull requests would have repaired the download in
+version 1, and brought it to the Processing toolbox and to QGIS 4.
+
 ## 1.0.0
 
 First version.

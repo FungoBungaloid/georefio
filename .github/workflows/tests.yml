@@ -70,6 +70,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=${GITHUB_REF_NAME#v}
-          grep -qx "version=$version" magic_georeferencer/metadata.txt
-          awk -v version="$version" '/^## / { wanted = ($2 == version); next } wanted' CHANGELOG.md > notes.md
+          grep -qx "version=$version" magic_georeferencer/metadata.txt ||
+            { echo "::error::The version in metadata.txt is another one."; exit 1; }
+          # GitHub keeps line breaks in the text of a release, so lines that belong together are joined.
+          awk -v version="$version" '/^## / { wanted = ($2 == version); next } wanted' CHANGELOG.md |
+            perl -0pe 's/\S\K\n {0,2}(?=[^\s#-])/ /g' > notes.md
           gh release create "$GITHUB_REF_NAME" magic_georeferencer.zip --title "$version" --notes-file notes.md
