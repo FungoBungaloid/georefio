@@ -1,0 +1,2 @@
+# Git takes one of them for text. That would clutter diffs, and could damage the file on Windows.
+*.onnx binary
