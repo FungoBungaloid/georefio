@@ -73,12 +73,15 @@ class Match:
     def solve(self, crs: QgsCoordinateReferenceSystem, kind: str = "auto") -> "Solution":
         """Fit a transformation: "auto" stands for the most suitable one."""
         pixels, coordinates = self.points.pixels, self._coordinates_in(crs)
+        # A degree of longitude is shorter than one of latitude. Shapes are only right if it counts less.
+        weights = np.array([np.cos(np.radians(coordinates[:, 1].mean())) if crs.isGeographic() else 1, 1])
+        weighted = coordinates * weights
         if kind == "auto":
-            kind = best_kind(pixels, coordinates, self.size)
-        transform = TRANSFORMS[kind](pixels, coordinates)
+            kind = best_kind(pixels, weighted, self.size)
+        transform = TRANSFORMS[kind](pixels, weighted).scaled(1 / weights)
         # The distance on the map between neighbouring pixels, at the centre of the image.
         centre, right, down = transform(self.size / 2 + [[0, 0], [1, 0], [0, 1]])
-        units_per_pixel = np.sqrt(np.linalg.norm(right - centre) * np.linalg.norm(down - centre))
+        units_per_pixel = np.sqrt(np.prod(np.linalg.norm(([right, down] - centre) * weights, axis=1)))
         ruler = QgsDistanceArea()
         ruler.setSourceCrs(crs, self.transform_context)
         ruler.setEllipsoid(crs.ellipsoidAcronym())
@@ -92,7 +95,7 @@ class Match:
             coordinates,
             transform,
             coverage=float(block_weights(pixels, self.size).sum() / BLOCKS**2),
-            error=float(held_out_error(kind, pixels, coordinates, self.size) / units_per_pixel),
+            error=float(held_out_error(kind, pixels, weighted, self.size) / units_per_pixel),
             pixel_size=float(metres_per_pixel),
         )
 

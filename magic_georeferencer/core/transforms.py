@@ -4,6 +4,8 @@ Pixel rows count downwards and map coordinates upwards, so every sensible
 transformation contains a flip. ``Similarity`` builds it in; the others learn it.
 """
 
+from copy import copy
+
 import numpy as np
 
 
@@ -28,6 +30,12 @@ class Transform:
     def residuals(self, src: np.ndarray, dst: np.ndarray) -> np.ndarray:
         """Distance between each transformed source point and its target, in map units."""
         return np.linalg.norm(self(src) - dst, axis=1)
+
+    def scaled(self, factors: np.ndarray) -> "Transform":
+        """The same transformation to coordinates that are larger by these factors along x and y."""
+        result = copy(self)
+        result._dst_origin, result._dst_size = self._dst_origin * factors, self._dst_size * factors
+        return result
 
     def _fit(self, src: np.ndarray, dst: np.ndarray) -> None:
         raise NotImplementedError

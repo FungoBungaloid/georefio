@@ -30,9 +30,10 @@ def match(plan):
     return Match(plan, np.array([1000, 700]), points, "Town", QgsCoordinateTransformContext())
 
 
-def test_solution(match):
-    solution = match.solve(UTM)
-    assert solution.transform.kind == "similarity"
+@pytest.mark.parametrize("crs", ["EPSG:32632", "EPSG:4326"])
+def test_solution(match, crs):
+    solution = match.solve(QgsCoordinateReferenceSystem(crs))
+    assert solution.transform.kind == "similarity"  # also in degrees, though these distort shapes
     assert solution.pixel_size == pytest.approx(2 * np.cos(np.radians(46.95)), rel=0.01)  # Web Mercator exaggerates
     assert solution.error == pytest.approx(np.sqrt(2) * 4 / 2, rel=0.1)  # 4 m in each direction, 2 m per pixel
     assert solution.coverage > 0.9
