@@ -89,8 +89,8 @@ For all others, choose what to do under *If the position is unknown*: leave them
 
 A list can be a table or anything else that QGIS can open as a vector layer:
 
-- **A table** (CSV, Excel, OpenDocument) with one row per image. One column has the names of the images, with or without folder and
-  extension; it can have any title. The other columns are recognized by theirs:
+- **A table** (CSV, Excel, OpenDocument) with one row per image. One column has the names of the images, with or without
+  folder and extension; it can have any title. The other columns are recognized by theirs:
 
   | Column | Titles |  |
   | -- | -- | -- |
@@ -98,6 +98,7 @@ A list can be a table or anything else that QGIS can open as a vector layer:
   | Latitude | `lat`, `latitude`, `y`, `gps_lat`, `center_lat` | centre of the image |
   | Width | `width_m`, `extent_m`, `footprint_m`, `coverage_m`, `width`, `extent` | optional: metres on the ground along the longer side |
   | Rotation | `rotation`, `heading`, `yaw`, `bearing`, `azimuth` | optional: direction of the upper edge, in degrees clockwise from north |
+  | Outline | `wkt`, `geometry`, `geom` | instead of all the others: a polygon as text (WKT), as QGIS exports it |
 
   ```csv
   image,lon,lat,width_m
@@ -108,7 +109,7 @@ A list can be a table or anything else that QGIS can open as a vector layer:
   Coordinates too large for longitude and latitude are taken to be in the coordinate system of the project.
 
 - **A vector layer** (GeoPackage, shapefile, GeoJSON, KML, …), such as the index of a map series. Polygons mark the
-  extent of an image, points its centre. One of the text columns has the names of the images.
+  extent of an image, points its centre. One of the columns has the names of the images.
 
 - **A GPS track** (GPX) that was recorded while taking photos. They are found by the time they were taken, which may be
   up to ten minutes before or after the track. If a camera doesn't record its time zone, the plugin takes its times as
