@@ -6,9 +6,12 @@ from pathlib import Path
 from typing import Optional
 
 from qgis.core import Qgis, QgsApplication, QgsMapLayerType, QgsMessageLog, QgsProviderRegistry
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import QSysInfo, Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction
+from qgis.utils import pluginMetadata
+
+logger = logging.getLogger(__package__)
 
 NAME = "Magic Georeferencer"
 
@@ -29,7 +32,6 @@ class Plugin:
         self._menu_actions: list[QAction] = []
         self._panel = self._batch = self._provider = None
         self._log_handler = LogHandler()
-        logger = logging.getLogger(__package__)
         logger.setLevel(logging.INFO)
         logger.addHandler(self._log_handler)
 
@@ -40,6 +42,8 @@ class Plugin:
         QgsApplication.processingRegistry().addProvider(self._provider)
 
     def initGui(self) -> None:
+        version, system = pluginMetadata(__package__, "version"), QSysInfo.prettyProductName()
+        logger.info("Version %s in QGIS %s on %s", version, Qgis.QGIS_VERSION, system)  # for reports of problems
         self.initProcessing()
         icon, window = QIcon(str(Path(__file__).with_name("icon.png"))), self._iface.mainWindow()
         self._panel_action = QAction(icon, "Georeference an Image…", window)
@@ -56,7 +60,7 @@ class Plugin:
         self._iface.addCustomActionForLayerType(self._layer_action, "", QgsMapLayerType.RasterLayer, True)
 
     def unload(self) -> None:
-        logging.getLogger(__package__).removeHandler(self._log_handler)
+        logger.removeHandler(self._log_handler)
         if self._provider:
             QgsApplication.processingRegistry().removeProvider(self._provider)
         if not self._iface:

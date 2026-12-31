@@ -238,8 +238,8 @@ belong to QGIS.
 python -m pip uninstall torch torchvision transformers huggingface-hub opencv-python scipy numpy
 ```
 
-**Something else.** Please [report it](https://github.com/FungoBungaloid/georefio/issues). Include your version of QGIS,
-what is in the tab *Magic Georeferencer* under *View > Panels > Log Messages* and, if possible, the image.
+**Something else.** Please [report it](https://github.com/FungoBungaloid/georefio/issues). Include what is in the tab
+*Magic Georeferencer* under *View > Panels > Log Messages* and, if possible, the image.
 
 ## What is sent where, and what is kept
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 import town
-from qgis.core import QgsApplication, QgsProcessingContext, QgsProcessingFeedback, QgsProject, QgsRasterLayer
+from qgis.core import Qgis, QgsApplication, QgsProcessingContext, QgsProcessingFeedback, QgsProject, QgsRasterLayer
 from qgis.PyQt.QtCore import QCoreApplication, QEvent, Qt
 
 import magic_georeferencer
@@ -19,6 +19,19 @@ from magic_georeferencer.ui import options
 from magic_georeferencer.ui.jobs import Job
 
 FOLDER = Path(magic_georeferencer.__file__).parent
+
+
+@pytest.fixture
+def log():
+    """What appears in the log panel of QGIS."""
+    entries = []
+
+    def remember(message, tag, _level):
+        entries.append((tag, message))
+
+    QgsApplication.messageLog().messageReceived.connect(remember)
+    yield entries
+    QgsApplication.messageLog().messageReceived.disconnect(remember)
 
 
 @pytest.fixture
@@ -106,16 +119,15 @@ def test_unloading_while_working(iface, known_answer, wait, monkeypatch):
     assert not errors
 
 
-def test_unexpected_errors_are_logged(plugin):
-    entries = []
-    QgsApplication.messageLog().messageReceived.connect(lambda *entry: entries.append(entry))
+def test_log(log, plugin):
+    tag, message = log[0]
+    assert tag == "Magic Georeferencer"
+    assert f"in QGIS {Qgis.QGIS_VERSION}" in message
     try:
         raise ValueError("a surprise")
     except ValueError as error:
         assert "a surprise" in explain(error)
-    message, tag, _ = entries[-1]
-    assert tag == "Magic Georeferencer"
-    assert "Traceback" in message
+    assert "Traceback" in log[-1][1]
 
 
 def test_without_user_interface():

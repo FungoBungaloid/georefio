@@ -111,7 +111,9 @@ def load_network(use_gpu: bool = False) -> Network:
     for name in GRAPHS:  # ONNX Runtime wants them in the same folder as the weights
         shutil.copyfile(GRAPH_DIR / name, _model_dir() / name)
     try:
-        available = importlib.import_module("onnxruntime").get_available_providers()
+        onnxruntime = importlib.import_module("onnxruntime")
+        available = onnxruntime.get_available_providers()
+        logger.info("Loading ONNX Runtime %s, which can use %s", onnxruntime.__version__, " and ".join(available))
         for provider in GPU_PROVIDERS if use_gpu else ():
             if provider in available:
                 try:

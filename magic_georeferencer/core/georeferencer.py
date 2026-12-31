@@ -67,6 +67,7 @@ class Match:
         write_georeferenced(
             self.image, target, solution.transform, wkt, options.resampling, options.compression, progress
         )
+        logger.info("Wrote %s. %s", target, solution.describe())
         return solution
 
     def solve(self, crs: QgsCoordinateReferenceSystem, kind: str = "auto") -> "Solution":
