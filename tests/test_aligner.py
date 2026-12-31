@@ -90,11 +90,11 @@ class Oracle:
         return Matches(pixels, found + self.random.normal(0, 0.5 if precise else 3, found.shape), np.ones(len(pixels)))
 
 
-def placed(rotation: float = 0, units: float = 2, centre: tuple = (0, 0)) -> Place:
+def placed(rotation: float = 0, units: float = 2, centre: tuple = (0, 0), size: np.ndarray = SIZE) -> Place:
     """The true place of an image: turned clockwise, `units` metres per pixel."""
 
     def place(pixels: np.ndarray) -> np.ndarray:
-        x, y = (pixels - SIZE / 2).T * units
+        x, y = (pixels - size / 2).T * units
         cos, sin = np.cos(np.radians(rotation)), np.sin(np.radians(rotation))
         return np.column_stack([centre[0] + cos * x - sin * y, centre[1] - sin * x - cos * y])
 
@@ -138,6 +138,13 @@ def test_if_only_the_centre_is_known_the_size_may_be_far_off(units):
 def test_small_images_in_large_areas(view, units, centre):
     """In a picture of the whole area, this image would have less than 450 pixels."""
     error, _ = align(placed(0, units, centre), view, legible=(500, np.inf))
+    assert error < 3
+
+
+def test_strip_beside_its_expected_place():
+    strip = np.array([1200, 200])
+    truth = placed(centre=(0, 650), size=strip)
+    error, _ = align(truth, View(0, 0, 2400, 400), size=strip, corners=strip * CORNERS / SIZE)
     assert error < 3
 
 

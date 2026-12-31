@@ -186,6 +186,7 @@ class Aligner:
         extent = _rotated_extent(self.size * units, view.rotation + rotation)
         expected = _rotated_extent(np.array([view.width, view.height]), view.rotation)
         area = (extent if view.centred else np.maximum(extent, expected)) * MARGIN
+        area = np.maximum(area, area.max() / 2)  # long strips can be off by more than their own width
         counts = np.ceil(area / (1.75 * extent)).astype(int) if rotation == 0 else np.array([1, 1])
         size = (area + (counts - 1) * 0.6 * extent) / counts
         corners = [(view.x, view.y) - area / 2 + index * (size - 0.6 * extent) for index in np.ndindex(*counts)]
