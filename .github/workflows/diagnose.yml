@@ -1,0 +1,48 @@
+name: Diagnosis (temporary)
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-name: qgis
+          create-args: qgis=3.44 python=3.12 pytest
+          init-shell: none
+      - name: What makes QGIS crash at the end?
+        run: |
+          set +e
+          log=$HOME/Library/Logs/DiagnosticReports
+          try() {
+            name=$1; shift
+            micromamba run -n qgis "$@" > out.txt 2>&1
+            code=$?
+            echo "exit code $code: $name"
+            [ $code = 0 ] || tail -n 4 out.txt
+          }
+          start='import os; os.environ.setdefault("QT_QPA_PLATFORM", "offscreen"); from qgis.core import *; a = QgsApplication([], '
+          try "import" python -c 'import qgis.core'
+          try "without a screen" python -c "$start False); a.initQgis(); a.exitQgis()"
+          try "with windows" python -c "$start True); a.initQgis(); a.exitQgis()"
+          try "with windows, then deleted" python -c "$start True); a.initQgis(); a.exitQgis(); del a"
+          try "with a password" python -c "$start True); a.initQgis(); a.authManager().setMasterPassword('x', True); a.exitQgis(); del a"
+          try "with a map window" python -c "$start True); a.initQgis(); from qgis.gui import QgsMapCanvas; c = QgsMapCanvas(); c.show(); a.processEvents(); c.close(); del c; a.exitQgis(); del a"
+          try "with the network" python tools/mac.py load
+          for file in tests/test_*.py; do
+            [ $file = tests/test_end_to_end.py ] || try $file python -m pytest -q $file
+          done
+          sleep 15
+          ls -la $log
+          python3 tools/mac.py reports $log
+      - name: Why is matching slow?
+        if: always()
+        run: |
+          sysctl machdep.cpu.brand_string hw.ncpu hw.physicalcpu hw.memsize
+          micromamba run -n qgis python tools/mac.py time
