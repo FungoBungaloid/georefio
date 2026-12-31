@@ -6,6 +6,8 @@ directory that holds copies of them together with the official weights file, see
 ``core/runtime.py``.
 """
 
+import ctypes
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
@@ -46,6 +48,8 @@ class Network:
         # staying reserved (more than a gigabyte) for as long as QGIS is open.
         options.enable_cpu_mem_arena = False
         options.enable_mem_pattern = False
+        if sys.platform == "darwin":
+            options.intra_op_num_threads = _fast_cores()
         self._backbone, self._coarse, self._fine = (
             onnxruntime.InferenceSession(str(Path(model_dir) / name), options, providers=list(providers))
             for name in GRAPHS
@@ -91,6 +95,15 @@ class Network:
         error = np.abs(matches.first - matches.second - (24, 16)).max(axis=1)
         if (error < 1).sum() < 100:
             raise RuntimeError("The matching network gives wrong results on this computer.")
+
+
+def _fast_cores() -> int:
+    """The number of fast cores of a Mac. ONNX Runtime would just take half of all cores."""
+    count, size, nothing = ctypes.c_int(0), ctypes.c_size_t(4), ctypes.c_size_t(0)
+    for name in b"hw.perflevel0.physicalcpu", b"hw.physicalcpu":  # Intel processors only know the second one
+        if ctypes.CDLL(None).sysctlbyname(name, ctypes.byref(count), ctypes.byref(size), None, nothing) == 0:
+            break
+    return count.value
 
 
 def _cell_positions(cells: np.ndarray, features: Features) -> np.ndarray:
