@@ -178,9 +178,10 @@ class Index:
     """The positions of many images: a table, a GPS track or any other vector file.
 
     Images are found by name, in whichever column has the names of most of them, with or
-    without folder and extension. Points mark the centre of an image, other geometries its
-    extent. If there is no such name, photos are placed by the time they were taken between
-    the points of a list with times, such as a GPS track.
+    without extension. If several have the same name, their folders tell them apart. Points
+    mark the centre of an image, other geometries its extent. If there is no such name,
+    photos are placed by the time they were taken between the points of a list with times,
+    such as a GPS track.
     """
 
     MAX_GAP = 600  # seconds between a photo and the beginning or end of a track
@@ -188,8 +189,9 @@ class Index:
     def __init__(self, path: Path, images: Iterable[Path], crs: QgsCoordinateReferenceSystem):
         """`crs` is assumed for coordinates that come without one."""
         self._name, self._crs = path.name, crs
-        wanted = {name for image in images for name in _names(image.name)}
-        columns: dict[tuple[int, str], dict[str, _Entry]] = {}  # layer and column -> name of an image -> entry
+        wanted = {name for image in images for name in _names(_path(str(image)))}
+        # layer and column -> name of an image -> what it is called there, and the entry
+        columns: dict[tuple[int, str], dict[str, list[tuple[PureWindowsPath, _Entry]]]] = {}
         track: list[tuple[float, QgsPointXY, QgsCoordinateReferenceSystem]] = []
         has_positions = False
         for layer, row, geometry, its_crs in _read_list(path):
@@ -201,8 +203,9 @@ class Index:
             for column, value in row.items():
                 if column in NOT_NAMES:
                     continue
-                for name in wanted.intersection(_names(str(value))):
-                    columns.setdefault((layer, column), {}).setdefault(name, entry)
+                listed = _path(str(value))
+                for name in wanted.intersection(_names(listed)):
+                    columns.setdefault((layer, column), {}).setdefault(name, []).append((listed, entry))
                 time = _time(value)
                 if time and extent.width() == extent.height() == 0:
                     track.append((_utc_seconds(time), extent.center(), its_crs))
@@ -216,9 +219,11 @@ class Index:
         self._times = [time for time, _, _ in self._track]
 
     def locate(self, image: Path) -> Optional[Location]:
-        for name in _names(image.name):
-            if name in self._entries:
-                return self._location(image, self._entries[name], f"listed in {self._name}")
+        path = _path(str(image))
+        found = [item for name in _names(path) for item in self._entries.get(name, ())]
+        if found:
+            _, entry = max(found, key=lambda item: _common_folders(item[0], path))
+            return self._location(image, entry, f"listed in {self._name}")
         time = _time_taken(image) if self._track else None
         if time is None or not self._times[0] - self.MAX_GAP <= time <= self._times[-1] + self.MAX_GAP:
             return None
@@ -307,11 +312,21 @@ def _likely_crs(points: Sequence[QgsPointXY], fallback: QgsCoordinateReferenceSy
     return fallback
 
 
-def _names(text: str) -> tuple[str, str]:
-    """The names an image goes by: that of its file, with and without the extension."""
+def _path(text: str) -> PureWindowsPath:
+    """A path that can be compared with others, wherever they were written down."""
     text = unicodedata.normalize("NFC", text.strip().lower())  # Macs may store letters and accents separately
-    path = PureWindowsPath(text)  # understands both kinds of slashes
+    return PureWindowsPath(text)  # understands both kinds of slashes
+
+
+def _names(path: PureWindowsPath) -> tuple[str, str]:
+    """The names an image goes by: with and without the extension."""
     return path.name, path.stem
+
+
+def _common_folders(first: PureWindowsPath, second: PureWindowsPath) -> int:
+    """How many folders two paths have in common, beginning with the innermost one."""
+    agree = [a == b for a, b in zip(reversed(first.parent.parts), reversed(second.parent.parts))]
+    return [*agree, False].index(False)
 
 
 def _number(value: Any) -> Optional[float]:

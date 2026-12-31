@@ -141,6 +141,18 @@ def test_table_with_centres(tmp_path):
     assert c is None  # it is only mentioned in a note
 
 
+def test_folders_tell_images_with_the_same_name_apart(tmp_path):
+    table = tmp_path / "positions.csv"
+    table.write_text("file,lon,lat\nAarau/sheet 1,8.05,47.39\nscans\\Bern\\Sheet 1.png,7.4386,46.9511\n")
+    images = [tmp_path / "Bern" / "sheet 1.png", tmp_path / "Aarau" / "sheet 1.png"]
+    for image in images:
+        image.parent.mkdir()
+        picture(image)
+    bern, aarau = (Index(table, images, SWISS).locate(image) for image in images)
+    assert is_at(bern, 1000, 750)
+    assert is_at(aarau, 1000, 750, (8.05, 47.39))
+
+
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "cp1252"])
 @pytest.mark.parametrize("line_end", ["\n", "\r\n", "\r"])
 def test_whatever_saved_the_table(tmp_path, encoding, line_end):
