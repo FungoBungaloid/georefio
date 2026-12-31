@@ -58,7 +58,8 @@ class BatchDialog(QDialog):
         self._items: dict[Path, QTreeWidgetItem] = {}
         self._locations: dict[Path, Optional[Location]] = {}  # None if nothing is known; missing if not looked up yet
         self._answers: dict[Path, Location] = {}  # of vision models, which cost money
-        self._outcomes: dict[Path, Outcome] = {}
+        self._outcomes: dict[Path, tuple[str, str]] = {}  # status and details
+        self._by_hand: set[Path] = set()  # opened in the panel
         self._hidden: set[Path] = set()  # results that aren't in the project just because they are being replaced
 
         self._jobs = JobBox()
@@ -196,17 +197,17 @@ class BatchDialog(QDialog):
 
     def _show_row(self, image: Path) -> None:
         """Bring what the list says about an image up to date."""
-        item, location, outcome = self._items[image], self._locations.get(image), self._outcomes.get(image)
+        item, location = self._items[image], self._locations.get(image)
         source = location.source if location else "unknown" if image in self._locations else ""
         item.setText(POSITION, source[:1].upper() + source[1:])
-        if outcome:
-            status, result = outcome.status, outcome.error or outcome.solution.describe()
+        if image in self._outcomes:
+            status, details = self._outcomes[image]
         elif self._target(image).exists():
-            status, result = "done", "Done earlier"
+            status, details = "done", "Done earlier"
         else:
-            status, result = "", ""
+            status, details = "", ""
         item.setIcon(RESULT, QgsApplication.getThemeIcon(ICONS[status]) if status else QIcon())
-        item.setText(RESULT, result)
+        item.setText(RESULT, details)
         for column in POSITION, RESULT:
             item.setToolTip(column, item.text(column))
 
@@ -271,6 +272,7 @@ class BatchDialog(QDialog):
         with suppress(OSError):  # the panel will say so if the folder is missing
             target.parent.mkdir(parents=True, exist_ok=True)
         self._outcomes.pop(image, None)
+        self._by_hand.add(image)
         self._open_in_panel(image, target)
 
     # --- georeferencing ---
@@ -322,8 +324,8 @@ class BatchDialog(QDialog):
 
     def _take(self, asked_model: bool, outcome: Outcome) -> None:
         """Show what has become of one image."""
-        image, target, location, solution, _ = outcome
-        self._outcomes[image] = outcome
+        image, target, location, solution, error = outcome
+        self._outcomes[image] = outcome.status, error or solution.describe()
         if asked_model and location and not self._locations.get(image):
             self._locations[image] = self._answers[image] = location
         if (solution and self._add_layers.isChecked()) or target in self._hidden:
@@ -340,7 +342,7 @@ class BatchDialog(QDialog):
         self._hidden = set()
         self._refresh()
         self._show_rows()
-        found = [self._outcomes[image].status for image in images if image in self._outcomes]
+        found = [self._outcomes[image][0] for image in images if image in self._outcomes]
         if found:
             counts = ", ".join(f"{found.count(status)} {status}" for status in ICONS if status in found)
             self._jobs.say(f"{counts}. Details are in {REPORT} next to the results.")
@@ -367,4 +369,5 @@ class BatchDialog(QDialog):
 
     def changeEvent(self, event) -> None:
         if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
-            self._show_rows()  # something may have been georeferenced in the panel
+            for image in self._by_hand & self._items.keys():  # it may have a result now
+                self._show_row(image)
