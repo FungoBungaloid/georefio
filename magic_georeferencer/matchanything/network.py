@@ -63,11 +63,10 @@ class Network:
         """Analyse a uint8 image [h, w] whose sides are multiples of STRIDE."""
         return Features(*self._backbone.run(["c", "f4", "f2"], {"image": gray}))
 
-    def match(self, first: Features, second: Features, min_score: float = 0.1, precise: bool = True) -> Matches:
+    def match(self, first: Features, second: Features, precise: bool = True) -> Matches:
         """Match two images. Without `precise`, positions are only good to about 8 pixels, but that is much faster."""
         cells1, cells2, score, attended1, attended2 = self._coarse.run(
-            ["cells0", "cells1", "scores", "attended0", "attended1"],
-            {"c0": first.coarse, "c1": second.coarse, "min_score": np.array(min_score, np.float32)},
+            ["cells0", "cells1", "scores", "attended0", "attended1"], {"c0": first.coarse, "c1": second.coarse}
         )
         if not precise or len(score) == 0:
             return Matches(_cell_positions(cells1, first), _cell_positions(cells2, second), score)

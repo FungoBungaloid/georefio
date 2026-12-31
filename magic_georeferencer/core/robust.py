@@ -98,8 +98,8 @@ def are_few(points: np.ndarray, size: np.ndarray) -> bool:
 def is_tilted(src: np.ndarray, dst: np.ndarray, size: np.ndarray) -> bool:
     """Whether matches clearly show perspective, even if they are few, as in a photo of a map on a table.
 
-    In tests, a projective transformation at least halved the error of a similarity for such photos. For scans, it
-    never was a third smaller, except by chance if less than 30 blocks had matches.
+    In tests, a projective transformation about halved the error of a similarity for such photos. For scans, it never
+    was a third smaller, except by chance if less than 30 blocks had matches.
     """
     if block_weights(src, size).sum() < 0.3 * BLOCKS**2:
         return False

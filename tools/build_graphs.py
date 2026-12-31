@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the three ONNX graphs that run MatchAnything-ELoFTR in this plugin.
 
-Usage:  python tools/build_graphs.py path/to/model.safetensors [output_dir]
+Usage, with the package onnx:  python tools/build_graphs.py path/to/model.safetensors [output_dir]
 
 The graphs describe only the *network*. They contain no weights: every weight is
 an ONNX "external data" reference, i.e. a byte range inside the official
@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 from onnx import TensorProto, helper, numpy_helper
 
-OPSET = 17  # understood by every ONNX Runtime from 1.12 on
+OPSET = 18  # understood by every ONNX Runtime from 1.14 on
 IR_VERSION = 8
 WEIGHTS = "model.safetensors"
 FLOAT, UINT8, INT64 = TensorProto.FLOAT, TensorProto.UINT8, TensorProto.INT64
@@ -39,6 +39,8 @@ STAGE_BLOCKS = (1, 2, 4, 14)  # RepVGG blocks per backbone stage
 STAGE_STRIDE = (2, 1, 2, 2)
 DIM, HEADS, LAYERS = 256, 8, 4
 TEMPERATURE = 0.1  # of the coarse dual softmax
+MIN_SCORE = 0.1  # of a match
+CANDIDATES = round(1 / MIN_SCORE)
 BORDER = 2  # cells at the image border that never match
 FINE_SPLIT = [56, 8]  # fine features used for pixel matching / sub-pixel regression
 
@@ -269,41 +271,34 @@ def mutual_matches(g, c0, c1):
     """Dual-softmax confidence and mutual nearest neighbours between all cells of both images.
 
     The full similarity matrix has (H*W/64)^2 entries, half a gigabyte at 832 px. It is
-    therefore never stored: two scans visit it one row of cells at a time. The first
-    collects the softmax denominators, the second the best match per row and column.
+    therefore never stored: a scan visits it one row of cells at a time. It adds up the
+    softmax denominators, and keeps the few cells of the second image that are most similar
+    to each cell of the first one. The others can't reach MIN_SCORE: a score is the product
+    of two shares, and at most nine cells can have a share of more than a tenth.
     """
     n1 = g("Mul", g.size(c1, 2), g.size(c1, 3))
     rows = g("Reshape", tokens(g, c0), g.shape(g.size(c0, 2), g.size(c0, 3), DIM))
     columns = g("Transpose", g("Mul", tokens(g, c1), 1.0 / (DIM * TEMPERATURE)), perm=[1, 0])
-    lowest = g("Expand", -1e30, g.shape(n1))
 
-    def log_sum_exp(x, axis):
-        peak = g("ReduceMax", x, axes=[axis], keepdims=1)
-        total = g("ReduceSum", g("Exp", g("Sub", x, peak)), [axis], keepdims=1)
-        return g("Squeeze", g("Add", peak, g("Log", total)), [axis])
+    def visit(column_sum, row):
+        similarity = g("Exp", g("MatMul", row, columns))  # at most e^49, for an image and itself; a float can hold e^88
+        best, cells = g("TopK", similarity, [CANDIDATES], outputs=2, axis=1)
+        column_sum = g("Add", column_sum, g("ReduceSum", similarity, [0], keepdims=0))
+        return column_sum, best, cells, g("ReduceSum", similarity, [1])
 
-    def denominators(column_lse, row):
-        similarity = g("MatMul", row, columns)
-        peaks = g("Concat", g("Unsqueeze", column_lse, [0]), g("Unsqueeze", log_sum_exp(similarity, 0), [0]), axis=0)
-        return log_sum_exp(peaks, 0), g("Unsqueeze", log_sum_exp(similarity, 1), [1])
-
-    column_lse, row_lse = g.scan(lowest, rows, denominators, 1, 1)
-    column_half = g("Mul", column_lse, 0.5)
-    rows_and_lse = g("Concat", rows, g("Mul", row_lse, 0.5), axis=2)
-
-    def best(column_best, row):
-        features, row_half = g("Split", row, [DIM, 1], outputs=2, axis=1)
-        half_log = g("Sub", g("Sub", g("MatMul", features, columns), row_half), column_half)
-        return (
-            g("Max", column_best, g("ReduceMax", half_log, axes=[0], keepdims=0)),
-            g("ReduceMax", half_log, axes=[1], keepdims=0),
-            g("ArgMax", half_log, axis=1, keepdims=0),
-        )
-
-    column_best, row_best, partner = g.scan(lowest, rows_and_lse, best, 1, 2)
-    row_best, partner = g("Reshape", row_best, [-1]), g("Reshape", partner, [-1])
-    mutual = g("Equal", row_best, g("Gather", column_best, partner))
-    return mutual, g("Exp", g("Mul", row_best, 2.0)), partner
+    column_sum, best, cells, row_sum = g.scan(g("Expand", 0.0, g.shape(n1)), rows, visit, 1, 3)
+    score = g("Mul", g("Div", best, row_sum), g("Div", best, g("Gather", column_sum, cells)))
+    score, cells = (g("Reshape", x, [-1, CANDIDATES]) for x in (score, cells))
+    column_best = g(
+        "ScatterElements",
+        g("Expand", 0.0, g.shape(n1)),
+        g("Reshape", cells, [-1]),
+        g("Reshape", score, [-1]),
+        reduction="max",
+    )
+    score, best = g("TopK", score, [1], outputs=2, axis=1)
+    score, partner = g("Reshape", score, [-1]), g("Reshape", g("GatherElements", cells, best, axis=1), [-1])
+    return g("Equal", score, g("Gather", column_best, partner)), score, partner
 
 
 def interior(g, c):
@@ -330,7 +325,7 @@ def build_coarse(weights, path):
 
     mutual, score, partner = mutual_matches(g, c0, c1)
     valid = g("And", mutual, g("And", interior(g, c0), g("Gather", interior(g, c1), partner)))
-    valid = g("And", valid, g("Greater", score, "min_score"))
+    valid = g("And", valid, g("Greater", score, MIN_SCORE))
     # Keep the best match of every 2x2 block of cells: plenty of matches, evenly spread.
     score = g("Reshape", g("Where", valid, score, 0.0), g.shape(1, 1, g.size(c0, 2), g.size(c0, 3)))
     score, cell = g("MaxPool", score, outputs=2, kernel_shape=[2, 2], strides=[2, 2])
@@ -339,7 +334,7 @@ def build_coarse(weights, path):
     cell0 = g("Gather", g("Reshape", cell, [-1]), kept)
     g.save(
         path,
-        {"c0": (FLOAT, [1, 256, "h0", "w0"]), "c1": (FLOAT, [1, 256, "h1", "w1"]), "min_score": (FLOAT, [])},
+        {"c0": (FLOAT, [1, 256, "h0", "w0"]), "c1": (FLOAT, [1, 256, "h1", "w1"])},
         {
             "cells0": (cell0, INT64, ["n"]),
             "cells1": (g("Gather", partner, cell0), INT64, ["n"]),
