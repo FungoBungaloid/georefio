@@ -64,6 +64,20 @@ def test_coordinate_system_of_another_place(match):
         assert np.isfinite(solution.coordinates).all()
 
 
+@pytest.mark.parametrize("horizon, suitable", [(-400, True), (-50, False), (200, False)])
+def test_photos_taken_at_a_flat_angle(match, horizon, suitable):
+    """What is beyond the horizon has no place on the map, and GDAL would never finish with such an image."""
+    pixels = match.points.pixels[match.points.pixels[:, 1] > horizon + 100]
+    distance = 1e6 / (pixels[:, 1] - horizon)
+    coordinates = np.column_stack([(pixels[:, 0] - 500) * distance / 1000, distance])
+    match.points = Points(pixels, coordinates, np.ones(len(pixels)))
+    if suitable:
+        assert match.solve(matching_crs()).transform.kind == "projective"
+    else:
+        with pytest.raises(GeoreferencingError, match="shows the horizon"):
+            match.solve(matching_crs())
+
+
 def test_empty_map(map_layer, plan):
     with pytest.raises(GeoreferencingError, match="The reference map is empty here"):
         match_image(plan, SOMEWHERE, [Basemap("Town", [map_layer])], network=None)

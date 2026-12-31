@@ -112,8 +112,14 @@ class Projective(Transform):
             weight = 1.0 / np.maximum(np.abs(h[6] * x + h[7] * y + 1.0), 1e-3)
 
     def _apply(self, points):
-        q = np.column_stack([points, np.ones(len(points))]) @ self._matrix.T
+        q = _with_ones(points) @ self._matrix.T
         return q[:, :2] / q[:, 2:]
+
+    def reaches_horizon(self, size: np.ndarray) -> bool:
+        """Whether a part of the image lies beyond the horizon, or more than five times as far away as another one."""
+        corners = (size * [[0, 0], [1, 0], [0, 1], [1, 1]] - self._src_origin) / self._src_size
+        nearness = _with_ones(corners) @ self._matrix[2]  # one amid the points of the fit, zero at the horizon
+        return bool(nearness.min() < 0.2 * nearness.max())
 
 
 class ThinPlateSpline(Transform):

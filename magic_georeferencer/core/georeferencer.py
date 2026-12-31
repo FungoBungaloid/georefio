@@ -32,7 +32,7 @@ from .imaging import BACKGROUND, to_gray
 from .locations import Location
 from .raster import image_size, read_image, write_georeferenced
 from .robust import BLOCKS, best_kind, block_weights, held_out_error
-from .transforms import TRANSFORMS, Transform
+from .transforms import TRANSFORMS, Projective, Transform
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +79,11 @@ class Match:
         if kind == "auto":
             kind = best_kind(pixels, weighted, self.size)
         transform = TRANSFORMS[kind](pixels, weighted).scaled(1 / weights)
+        if isinstance(transform, Projective) and transform.reaches_horizon(self.size):
+            raise GeoreferencingError(
+                "The image seems to be a photo that shows the horizon, or nearly so. Please crop it, or choose "
+                "another transformation."
+            )
         # The distance on the map between neighbouring pixels, at the centre of the image.
         centre, right, down = transform(self.size / 2 + [[0, 0], [1, 0], [0, 1]])
         units_per_pixel = np.sqrt(np.prod(np.linalg.norm(([right, down] - centre) * weights, axis=1)))
