@@ -8,6 +8,7 @@ import sys
 import sysconfig
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -112,7 +113,8 @@ def internet(monkeypatch, tmp_path):
     runtime.load_network.cache_clear()
     monkeypatch.delitem(sys.modules, "onnxruntime", raising=False)
     monkeypatch.setattr(sys, "path", [folder for folder in sys.path if not Path(folder, "onnxruntime").exists()])
-    return files, requests
+    yield files, requests
+    runtime.load_network.cache_clear()
 
 
 def hash_of(content: bytes) -> str:
@@ -164,3 +166,22 @@ def test_damaged_downloads_are_not_kept(internet, damaged):
 def test_using_the_network_without_the_download(internet):
     with pytest.raises(GeoreferencingError, match="not been downloaded yet"):
         runtime.load_network()
+
+
+def test_graphics_card_that_gives_wrong_results(internet, monkeypatch, caplog):
+    class Network:
+        def __init__(self, _folder, providers):
+            self.device = providers[0]
+
+        def check(self):
+            if self.device != "CPUExecutionProvider":
+                raise RuntimeError("wrong results")
+
+    runtime.install()
+    providers = [*runtime.GPU_PROVIDERS, "CPUExecutionProvider"]
+    onnxruntime = SimpleNamespace(__version__="1.20.1", get_available_providers=lambda: providers)
+    monkeypatch.setattr(runtime, "is_installed", lambda: True)
+    monkeypatch.setattr(runtime, "Network", Network)
+    monkeypatch.setitem(sys.modules, "onnxruntime", onnxruntime)
+    assert runtime.load_network(use_gpu=True).device == "CPUExecutionProvider"
+    assert "wrong results" in caplog.text

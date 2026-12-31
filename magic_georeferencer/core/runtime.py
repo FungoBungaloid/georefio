@@ -111,22 +111,24 @@ def load_network(use_gpu: bool = False) -> Network:
     for name in GRAPHS:  # ONNX Runtime wants them in the same folder as the weights
         shutil.copyfile(GRAPH_DIR / name, _model_dir() / name)
     try:
-        onnxruntime = importlib.import_module("onnxruntime")
-        available = onnxruntime.get_available_providers()
-        logger.info("Loading ONNX Runtime %s, which can use %s", onnxruntime.__version__, " and ".join(available))
+        available = importlib.import_module("onnxruntime").get_available_providers()
         for provider in GPU_PROVIDERS if use_gpu else ():
             if provider in available:
                 try:
-                    network = Network(_model_dir(), [provider, "CPUExecutionProvider"])
-                    network.check()
-                    return network
+                    return _start(provider, "CPUExecutionProvider")
                 except Exception as error:  # drivers fail in many ways; the CPU always works
                     logger.warning("Can't use the graphics card (%s), falling back to the CPU: %s", provider, error)
-        network = Network(_model_dir())
-        network.check()
-        return network
+        return _start("CPUExecutionProvider")
     except Exception as error:
         raise GeoreferencingError(f"ONNX Runtime could not be started: {error}") from error
+
+
+def _start(*providers: str) -> Network:
+    network = Network(_model_dir(), providers)
+    network.check()
+    version = importlib.import_module("onnxruntime").__version__
+    logger.info("ONNX Runtime %s runs on %s", version, network.device)  # which it may have chosen by itself
+    return network
 
 
 # --- what is there ---
