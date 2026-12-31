@@ -197,7 +197,7 @@ def test_empty_map(panel, plan, wait):
     wait(lambda: "Move and zoom the map" in text_of(panel))
 
 
-def test_images_with_a_known_position(panel, iface, map_layer, tmp_path, wait):
+def test_images_with_a_known_position(panel, iface, map_layer, tmp_path, monkeypatch, wait):
     left, top = MIDDLE
     image = town.save(np.zeros((100, 200, 3), np.uint8), tmp_path / "a.tif", (left, 5, 0, top, 0, -5))
     panel.open(image)
@@ -209,6 +209,17 @@ def test_images_with_a_known_position(panel, iface, map_layer, tmp_path, wait):
         )
     )
     assert panel._overlay.view() == pytest.approx(View(MIDDLE[0] + 500, MIDDLE[1] - 250, 1000, 500), abs=1)
+    ask = MagicMock(return_value=None)
+    monkeypatch.setattr(VisionDialog, "ask", ask)
+    follow(panel, "ask")  # because it may be wrong, like the GPS position of an old map photographed in an archive
+    ask.assert_called_once()
+
+
+def test_photo_with_a_turned_camera(panel, map_layer, plan, monkeypatch, wait):
+    monkeypatch.setattr("magic_georeferencer.ui.panel.camera_rotation", lambda _: 90)
+    panel.open(plan)
+    wait(lambda: "Georeference" in text_of(panel).splitlines())
+    assert panel._overlay.view().rotation == pytest.approx(90)
 
 
 def test_place_that_the_project_cannot_show(panel, iface, map_layer, tmp_path, wait):

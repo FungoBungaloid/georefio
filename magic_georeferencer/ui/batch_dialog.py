@@ -33,7 +33,7 @@ from ..core import runtime
 from ..core.basemaps import matching_crs
 from ..core.batch import REPORT, Outcome, find_images, georeference_many, target_of
 from ..core.errors import GeoreferencingError
-from ..core.locations import DEFAULT_WIDTH, Index, Location, locate_image, view_from_extent
+from ..core.locations import DEFAULT_WIDTH, Index, Location, camera_rotation, locate_image, view_from_extent
 from .jobs import Job, JobBox
 from .layers import add_result, find_layers, remove_layers
 from .options import OptionsBox, ReferenceCombo, RememberingCombo, default_crs, setup_box
@@ -297,15 +297,12 @@ class BatchDialog(QDialog):
         if not images:
             self._jobs.say("All images have been georeferenced.")
             return
-        choice, assistant, window = self._unknown.currentData(), None, None
+        choice, assistant = self._unknown.currentData(), None
         unknown = [image for image in images if not self._locations.get(image)]
         if unknown and choice == "model":
             assistant = VisionDialog.ask(unknown, self)
             if not assistant:
                 return
-        if choice == "window":
-            view = view_from_extent(self._canvas.extent(), self._canvas.mapSettings().destinationCrs())
-            window = view and Location(view, "Map window")
         try:
             basemaps = self._reference.basemaps(images)
         except GeoreferencingError as error:
@@ -313,11 +310,17 @@ class BatchDialog(QDialog):
             return
         folder, options, use_gpu = self._folder.filePath(), self._options.options(), self._options.use_gpu()
         locations = {image: self._location_of(image) for image in images}
+        extent, crs = self._canvas.extent(), self._canvas.mapSettings().destinationCrs()
         save_points = self._save_points.isChecked()
 
         def work(job: Job) -> None:
             def locate(image: Path) -> Optional[Location]:
-                return locations[image] or window or (assistant and assistant.locate(image, job.check))
+                if locations[image] or choice == "skip":
+                    return locations[image]
+                if choice == "model":
+                    return assistant.locate(image, job.check)
+                view = view_from_extent(extent, crs, camera_rotation(image))
+                return view and Location(view, "Map window")
 
             network = runtime.load_network(use_gpu)
             for outcome in georeference_many(

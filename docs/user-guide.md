@@ -83,7 +83,9 @@ The plugin needs to know roughly where each image belongs. It looks in this orde
 1. **In a list** that you choose under *Positions*
 2. **In the image file:** GeoTIFF tags, control points, or a world file. If there is no `.prj` file with it, coordinates
    that can be longitude and latitude are taken as such, others as belonging to the coordinate system of the project.
-3. **In the GPS position** of a photo. For drone photos, newer versions of QGIS also read height and heading.
+3. **In the GPS position** of a photo. For drone photos, newer versions of QGIS also read height and heading. If you
+   have photographed *paper maps* with a phone, their position is that of the archive. Remove it first, for example with
+   [ExifTool](https://exiftool.org): `exiftool -gps:all= *.jpg`
 
 For all others, choose what to do under *If the position is unknown*: leave them out, search what the map window shows
 (good for many images of one town), or [ask a vision model](#asking-a-vision-model).
@@ -115,8 +117,7 @@ A list can be a table or anything else that QGIS can open as a vector layer:
 
 - **A GPS track** (GPX) that was recorded while taking photos. They are found by the time they were taken, which may be
   up to ten minutes before or after the track. If a camera doesn't record its time zone, the plugin takes its times as
-  UTC. Correct them first if that is wrong, for example with [ExifTool](https://exiftool.org):
-  `exiftool "-AllDates+=1:00" *.jpg` makes them one hour later.
+  UTC. Correct them first if that is wrong: `exiftool "-AllDates+=1:00" *.jpg` makes them one hour later.
 
 If only the centre is known, *Assumed size of images* tells the plugin how much of the ground they show. It copes with a
 quarter to four times the true size.

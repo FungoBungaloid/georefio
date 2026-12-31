@@ -16,7 +16,11 @@ from .locations import Location
 
 logger = logging.getLogger(__name__)
 
-SUFFIXES = (".bmp", ".ecw", ".gif", ".jp2", ".jpeg", ".jpg", ".pdf", ".png", ".sid", ".tif", ".tiff", ".vrt", ".webp")
+# Not every QGIS can open all of them. But it's better to report such an image than to leave it out silently.
+SUFFIXES = (
+    *(".bmp", ".ecw", ".gif", ".heic", ".jp2", ".jpeg", ".jpg"),
+    *(".pdf", ".png", ".sid", ".tif", ".tiff", ".vrt", ".webp"),
+)
 ENDING = "_georef"  # added to the names of results
 REPORT = "georeferencing.csv"
 

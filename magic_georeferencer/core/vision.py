@@ -11,13 +11,14 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Callable, NamedTuple, Optional
 
+import numpy as np
 from qgis.core import QgsApplication, QgsCoordinateReferenceSystem, QgsRectangle, QgsSettings
 from qgis.PyQt.QtCore import QBuffer, QByteArray, QIODevice
 from qgis.PyQt.QtGui import QImage
 
 from .basemaps import array_to_image
 from .errors import GeoreferencingError
-from .locations import Location, view_from_extent
+from .locations import Location, camera_rotation, view_from_extent
 from .raster import read_image
 from .web import fetch
 
@@ -92,18 +93,17 @@ class Assistant:
 
     def locate(self, image: Path, check: Callable[[], None] = lambda: None) -> Location:
         """Ask where an image is. While waiting, `check` is called often; raise an exception from it to stop."""
-        picture = _jpeg(array_to_image(read_image(image, IMAGE_SIZE))).toBase64().data().decode()
+        turned = camera_rotation(image)
+        pixels = np.rot90(read_image(image, IMAGE_SIZE), -turned // 90)
+        picture = _jpeg(array_to_image(pixels)).toBase64().data().decode()
         ask = self._ask_anthropic if self.service == "anthropic" else self._ask_openai
         try:
             answer = json.loads(ask(picture, check))
             if not answer["known"]:
                 raise GeoreferencingError(f"The model doesn't know where this is: {answer['explanation']}")
-            extent, heading = QgsRectangle(*(float(answer[side]) for side in SIDES)), float(answer["heading"])
-            view = view_from_extent(extent, QgsCoordinateReferenceSystem("EPSG:4326"))
-            if view:
-                lies_on_its_side = round(heading / 90) % 2
-                width, height = (view.height, view.width) if lies_on_its_side else (view.width, view.height)
-                view = view._replace(width=width, height=height, rotation=heading)
+            extent = QgsRectangle(*(float(answer[side]) for side in SIDES))
+            rotation = float(answer["heading"]) + turned
+            view = view_from_extent(extent, QgsCoordinateReferenceSystem("EPSG:4326"), rotation)
         except (ValueError, KeyError, TypeError) as error:
             raise GeoreferencingError("The model's answer makes no sense. Another model may do better.") from error
         if view is None:

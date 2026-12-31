@@ -112,6 +112,18 @@ def test_photo_with_gps(tmp_path):
     assert location.reference == "imagery"
 
 
+@pytest.mark.parametrize(("orientation", "rotation"), [("1", 0), ("3", 180), ("6", 90), ("8", 270)])
+def test_photo_with_a_turned_camera(orientation, rotation, tmp_path):
+    """The file says how to turn the photo before showing it, which GDAL doesn't do."""
+    image = photo(tmp_path / "a.jpg", BERN, Orientation=orientation)
+    assert locate_image(image, SWISS).view.rotation == rotation
+    table = tmp_path / "positions.csv"
+    table.write_text('image,lon,lat,wkt,heading\na,,,"POLYGON((7.43 46.95, 7.44 46.95, 7.44 46.97, 7.43 46.97))",10\n')
+    view = Index(table, [image], SWISS).locate(image).view
+    assert view.rotation == pytest.approx(10 + rotation)
+    assert (view.width > view.height) == (rotation in (90, 270))  # the area is higher than wide
+
+
 def test_photo_from_a_drone(tmp_path):
     exif = {"DateTimeOriginal": "2024:05:01 08:01:00", "FocalLengthIn35mmFilm": "24"}
     image = photo(tmp_path / "a.jpg", BERN, DRONE, **exif)

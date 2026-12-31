@@ -87,12 +87,17 @@ def view_from_corners(corners: Sequence[QgsPointXY], crs: QgsCoordinateReference
     )
 
 
-def view_from_extent(extent: QgsRectangle, crs: QgsCoordinateReferenceSystem) -> Optional[View]:
-    """Where to look for an image that roughly fills a rectangle."""
+def view_from_extent(extent: QgsRectangle, crs: QgsCoordinateReferenceSystem, rotation: float = 0.0) -> Optional[View]:
+    """Where to look for an image that roughly fills a rectangle once it has been turned clockwise by `rotation`."""
     x_min, y_min, x_max, y_max = extent.toRectF().getCoords()
-    return view_from_corners(
+    view = view_from_corners(
         [QgsPointXY(x_min, y_max), QgsPointXY(x_max, y_max), QgsPointXY(x_max, y_min), QgsPointXY(x_min, y_min)], crs
     )
+    if view is None:
+        return None
+    lies_on_its_side = round(rotation / 90) % 2
+    width, height = (view.height, view.width) if lies_on_its_side else (view.width, view.height)
+    return view._replace(width=width, height=height, rotation=view.rotation + rotation)
 
 
 def view_around(
@@ -120,6 +125,12 @@ def view_around(
 def locate_image(image: Path, crs: QgsCoordinateReferenceSystem) -> Optional[Location]:
     """What the image file and its sidecar files say. `crs` is assumed for coordinates that come without one."""
     return _from_georeferencing(image, crs) or _from_photo(image)
+
+
+def camera_rotation(image: Path) -> int:
+    """How far to turn a photo clockwise because the camera was held upright, for example. GDAL doesn't do that."""
+    orientation = _number(QgsExifTools.readTag(str(image), "Exif.Image.Orientation"))
+    return {3: 180, 6: 90, 8: 270}.get(orientation, 0)
 
 
 def _from_georeferencing(image: Path, crs: QgsCoordinateReferenceSystem) -> Optional[Location]:
@@ -158,7 +169,8 @@ def _from_photo(image: Path) -> Optional[Location]:
     )
     size_known = bool(height and focal_length and height > 0)
     width = height * 36 / focal_length if size_known else DEFAULT_WIDTH  # 35 mm film is 36 mm wide
-    view = view_around(QgsPointXY(point), QgsCoordinateReferenceSystem("EPSG:4326"), image, width, heading or 0.0)
+    rotation = (heading or 0.0) + camera_rotation(image)
+    view = view_around(QgsPointXY(point), QgsCoordinateReferenceSystem("EPSG:4326"), image, width, rotation)
     return view and Location(view, "GPS position of the photo", "imagery", size_known)
 
 
@@ -243,12 +255,12 @@ class Index:
         if not crs.isValid():
             corners = (extent.xMinimum(), extent.yMinimum()), (extent.xMaximum(), extent.yMaximum())
             crs = _likely_crs([QgsPointXY(x, y) for x, y in corners], self._crs)
-        size_known = True
+        size_known, rotation = True, (entry.rotation or 0.0) + camera_rotation(image)
         if extent.width() > 0 and extent.height() > 0:
-            view = view_from_extent(extent, crs)
+            view = view_from_extent(extent, crs, rotation)
         else:
             size_known = bool(entry.width)
-            view = view_around(extent.center(), crs, image, entry.width or DEFAULT_WIDTH, entry.rotation or 0.0)
+            view = view_around(extent.center(), crs, image, entry.width or DEFAULT_WIDTH, rotation)
         return view and Location(view, source, reference, size_known)
 
 

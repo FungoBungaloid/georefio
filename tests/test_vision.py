@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 import town
 from qgis.core import QgsSettings
+from qgis.PyQt.QtGui import QImage
 
 from magic_georeferencer.core import vision
 from magic_georeferencer.core.errors import GeoreferencingError
@@ -70,7 +71,9 @@ def server():
 
 @pytest.fixture
 def image(tmp_path):
-    return town.save(np.zeros((300, 400, 3), np.uint8), tmp_path / "a.png")
+    pixels = np.zeros((300, 400, 3), np.uint8)
+    pixels[:50, :50] = 255
+    return town.save(pixels, tmp_path / "a.png")
 
 
 @pytest.mark.parametrize("service", SERVICES)
@@ -102,8 +105,20 @@ def test_request(service, server, image):
 def test_picture_with_east_at_the_top(server, image):
     server.answer = json.dumps({**ANSWER, "east": 7.6, "heading": 90})
     view = Assistant("openai", server.address, "some-model", "").locate(image).view
-    assert view.rotation == 90
+    assert view.rotation == pytest.approx(90)
     assert view.height > view.width  # the area is wider than high, so the picture is higher than wide
+
+
+def test_photo_with_a_turned_camera(server, image, monkeypatch):
+    """The model gets to see it upright, and the place is still that of the image as it is stored."""
+    monkeypatch.setattr(vision, "camera_rotation", lambda _: 90)
+    server.answer = json.dumps({**ANSWER, "heading": 10})
+    view = Assistant("anthropic", server.address, "some-model", "").locate(image).view
+    assert view.rotation == pytest.approx(100)
+    ((_, _, body),) = server.requests
+    sent = QImage.fromData(base64.b64decode(body["messages"][0]["content"][0]["source"]["data"]))
+    assert (sent.width(), sent.height()) == (300, 400)
+    assert sent.pixelColor(290, 10).red() > 200  # the top left corner has moved to the right
 
 
 @pytest.mark.parametrize("service", SERVICES)

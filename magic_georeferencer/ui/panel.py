@@ -29,7 +29,7 @@ from ..core.basemaps import array_to_image, automatic_sources
 from ..core.batch import target_of
 from ..core.errors import GeoreferencingError
 from ..core.georeferencer import Match, Solution, match_image
-from ..core.locations import Location, locate_image, view_from_corners
+from ..core.locations import Location, camera_rotation, locate_image, view_from_corners
 from ..core.raster import is_same_file, read_image
 from .jobs import JobBox
 from .layers import add_matches, add_result, hide_layer, remove_layers
@@ -171,7 +171,10 @@ class Panel(QgsDockWidget):
         if not self._canvas.layers():
             self._hint.setText('The map is empty. <a href="add-map">Add OpenStreetMap</a>')
         elif self._location:
-            self._hint.setText(f'The position is known: {self._location.source}. <a href="go">Go there</a>')
+            self._hint.setText(
+                f'The position is known: {self._location.source}. <a href="go">Go there</a><br>'
+                'If it is wrong, move the map yourself or <a href="ask">ask a vision model</a>.'
+            )
         else:
             self._hint.setText(
                 "Move and zoom the map until it shows the same place as the image. Roughly is enough. "
@@ -206,6 +209,7 @@ class Panel(QgsDockWidget):
     def _show_preview(self, image: Path, preview: QImage) -> None:
         self._image, self._location = image, locate_image(image, default_crs())
         self._overlay.set_image(preview)
+        self._overlay.turn(camera_rotation(image))
         self._show_image.setChecked(True)
         self._refresh()
 

@@ -29,7 +29,7 @@ from .core import runtime
 from .core.basemaps import Basemap, automatic_sources, matching_crs, tile_sources
 from .core.errors import Cancelled, GeoreferencingError, explain
 from .core.georeferencer import Options, match_image
-from .core.locations import DEFAULT_WIDTH, Index, Location, locate_image, view_from_extent
+from .core.locations import DEFAULT_WIDTH, Index, Location, camera_rotation, locate_image, view_from_extent
 from .core.raster import COMPRESSION, RESAMPLING
 from .core.transforms import TRANSFORMS
 
@@ -205,7 +205,7 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
         positions = self.parameterAsFile(parameters, self.POSITIONS, context)
         location = None
         if not extent.isEmpty():
-            view = view_from_extent(extent, matching_crs())
+            view = view_from_extent(extent, matching_crs(), camera_rotation(self._image))
             location = view and Location(view, "extent")
         elif positions:
             location = Index(Path(positions), [self._image], options.crs).locate(self._image)
