@@ -153,6 +153,16 @@ def test_folders_tell_images_with_the_same_name_apart(tmp_path):
     assert is_at(aarau, 1000, 750, (8.05, 47.39))
 
 
+def test_numbers_with_dots(tmp_path):
+    table = tmp_path / "positions.csv"
+    table.write_text("sheet,lon,lat\n1.2,8.05,47.39\n1,7.4386,46.9511\n")
+    images = [picture(tmp_path / name) for name in ("1.png", "1.2.png", "1.3.png")]
+    first, second, unlisted = (Index(table, images, SWISS).locate(image) for image in images)
+    assert is_at(first, 1000, 750)
+    assert is_at(second, 1000, 750, (8.05, 47.39))
+    assert unlisted is None
+
+
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "cp1252"])
 @pytest.mark.parametrize("line_end", ["\n", "\r\n", "\r"])
 def test_whatever_saved_the_table(tmp_path, encoding, line_end):

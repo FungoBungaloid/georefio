@@ -319,8 +319,8 @@ def _path(text: str) -> PureWindowsPath:
 
 
 def _names(path: PureWindowsPath) -> tuple[str, str]:
-    """The names an image goes by: with and without the extension."""
-    return path.name, path.stem
+    """The names an image goes by: with and without the extension. “Sheet 1.2” has none, as they contain letters."""
+    return path.name, path.stem if re.search("[a-z]", path.suffix) else path.name
 
 
 def _common_folders(first: PureWindowsPath, second: PureWindowsPath) -> int:
