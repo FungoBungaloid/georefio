@@ -1,5 +1,6 @@
 """The window for many images."""
 
+import math
 import shutil
 import threading
 from unittest.mock import MagicMock
@@ -7,10 +8,13 @@ from unittest.mock import MagicMock
 import pytest
 import town
 from qgis.core import QgsProject, QgsRectangle
+from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtTest import QTest
 from ui import choose, press, text_of
 
 from magic_georeferencer.core.aligner import View
 from magic_georeferencer.core.batch import REPORT
+from magic_georeferencer.core.errors import GeoreferencingError
 from magic_georeferencer.core.locations import Location
 from magic_georeferencer.ui.batch_dialog import POSITION, RESULT, BatchDialog, VisionDialog
 
@@ -78,6 +82,28 @@ def test_images_without_a_position_are_left_out(dialog, images, wait):
 
     press(dialog, "Georeference")  # tries only the other one again
     wait(lambda: "1 failed." in text_of(dialog))
+
+
+@pytest.mark.parametrize("focus", [Qt.FocusPolicy.StrongFocus, Qt.FocusPolicy.TabFocus])
+def test_starting_right_after_typing_the_size(dialog, focus, monkeypatch, wait):
+    """The button takes the focus away from the number, except on Macs. Then it ends when everything is disabled."""
+    widths = []
+
+    def match_image(image, location, *_):
+        widths.append(location.view.width)
+        raise GeoreferencingError("That's enough.")
+
+    monkeypatch.setattr("magic_georeferencer.core.batch.match_image", match_image)
+    dialog._start_button.setFocusPolicy(focus)
+    dialog.activateWindow()
+    dialog._width.setFocus()
+    wait(dialog._width.hasFocus)
+    dialog._width.selectAll()
+    QTest.keyClicks(dialog._width, "5000")
+    press(dialog, "Georeference")
+    wait(lambda: "2 failed" in text_of(dialog))
+    assert widths == [pytest.approx(5000 / math.cos(math.radians(46.95)), rel=0.001)]
+    assert dialog._list_buttons.isEnabled()
 
 
 def test_searching_the_map_window(dialog, wait):

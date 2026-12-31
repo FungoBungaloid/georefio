@@ -105,8 +105,9 @@ def photo(file: Path, place: tuple = (), xmp: str = "", **exif: str) -> Path:
 
 
 def test_photo_with_gps(tmp_path):
-    location = locate_image(photo(tmp_path / "a.jpg", BERN), SWISS, width=2000)
-    assert is_at(location, 2000, 1500)
+    location = locate_image(photo(tmp_path / "a.jpg", BERN), SWISS)
+    assert is_at(location, 1000, 750)
+    assert is_at(location.assuming(2000), 2000, 1500)
     assert location.view.centred
     assert location.reference == "imagery"
 
@@ -116,7 +117,7 @@ def test_photo_from_a_drone(tmp_path):
     image = photo(tmp_path / "a.jpg", BERN, DRONE, **exif)
     if QgsExifTools.readTag(str(image), "Xmp.drone-dji.RelativeAltitude") is None:
         pytest.skip("this version of QGIS doesn't read XMP")
-    location = locate_image(image, SWISS)
+    location = locate_image(image, SWISS).assuming(2000)
     assert is_at(location, 150, 112.5)  # from 100 m above ground
     assert location.view.rotation == -90
 
@@ -132,11 +133,11 @@ def test_table_with_centres(tmp_path):
         "2;;b;7.4386;46.9511;;\n"
     )
     images = [picture(tmp_path / name) for name in ("a.tif", "b.png", "c.png")]
-    a, b, c = (Index(table, images, SWISS, width=800).locate(image) for image in images)
-    assert is_at(a, 500, 375)
+    a, b, c = (Index(table, images, SWISS).locate(image) for image in images)
+    assert is_at(a.assuming(800), 500, 375)
     assert a.view.rotation == 45
     assert a.source == "listed in positions.csv"
-    assert is_at(b, 800, 600)
+    assert is_at(b.assuming(800), 800, 600)
     assert c is None  # it is only mentioned in a note
 
 
@@ -181,7 +182,7 @@ def test_table_with_outlines(tmp_path):
     table.write_text(f'sheet,wkt\na,"{outline}"\n')
     image = picture(tmp_path / "a.png")
     location = Index(table, [image], SWISS).locate(image)
-    assert is_at(location, 2000, 1000)
+    assert is_at(location.assuming(800), 2000, 1000)
     assert not location.view.centred
 
 

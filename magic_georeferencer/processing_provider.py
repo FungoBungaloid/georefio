@@ -201,21 +201,20 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
 
     def _locate(self, parameters, context, options: Options) -> Location:
         extent = self.parameterAsExtent(parameters, self.EXTENT, context, matching_crs())
-        width = self.parameterAsDouble(parameters, self.WIDTH, context)
         positions = self.parameterAsFile(parameters, self.POSITIONS, context)
         location = None
         if not extent.isEmpty():
             view = view_from_extent(extent, matching_crs())
             location = view and Location(view, "extent")
         elif positions:
-            location = Index(Path(positions), [self._image], options.crs, width).locate(self._image)
-        location = location or locate_image(self._image, options.crs, width)
+            location = Index(Path(positions), [self._image], options.crs).locate(self._image)
+        location = location or locate_image(self._image, options.crs)
         if location is None:
             raise GeoreferencingError(
                 "The position of the image is unknown. Please enter an extent, or a list of positions "
                 "that contains the image."
             )
-        return location
+        return location.assuming(self.parameterAsDouble(parameters, self.WIDTH, context))
 
 
 class Download(_Algorithm):

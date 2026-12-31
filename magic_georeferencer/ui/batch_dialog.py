@@ -127,7 +127,6 @@ class BatchDialog(QDialog):
             "The longer side on the ground, for images of which only the centre is known.\n"
             "Between a quarter and four times the true length will do."
         )
-        self._width.editingFinished.connect(self._look_up_positions)
         self._unknown = RememberingCombo(
             "unknown_position",
             {
@@ -165,12 +164,9 @@ class BatchDialog(QDialog):
         """Add image files, or all images in folders."""
         if paths and not self._locked:
             self._locked = True
-            self._jobs.run(
-                "Looking for images", lambda job: find_images(paths, job.check), self._add_images, failed=self._unlock
-            )
+            self._jobs.run("Looking for images", lambda job: find_images(paths, job.check), self._add_images)
 
     def _add_images(self, images: Sequence[Path]) -> None:
-        self._unlock()
         if images and not self._items and not self._folder.filePath():
             self._folder.setFilePath(str(images[0].parent / "georeferenced"))
         for image in images:
@@ -220,6 +216,7 @@ class BatchDialog(QDialog):
     def _refresh(self) -> None:
         """Show, hide and enable everything according to the current state."""
         installed = runtime.is_installed()
+        self._locked &= self._jobs.busy  # it ends with the job, however that ends
         self._setup_box.setVisible(not installed)
         self._setup_box.setEnabled(not self._jobs.busy)
         for widget in self._list_buttons, self._settings, self._options:
@@ -228,23 +225,19 @@ class BatchDialog(QDialog):
         self._panel_button.setEnabled(installed and self._selected_image() is not None)
         self._start_button.setEnabled(installed and bool(self._items) and not self._jobs.busy)
 
-    def _unlock(self) -> None:
-        self._locked = False
-        self._refresh()
-
     # --- positions ---
 
     def _look_up_positions(self) -> None:
         """Find out what is known about the positions of all images."""
-        images, index_path, width, crs = list(self._items), self._index.filePath(), self._width.value(), default_crs()
+        images, index_path, crs = list(self._items), self._index.filePath(), default_crs()
 
         def work(job: Job) -> dict[Path, Optional[Location]]:
-            index = Index(Path(index_path), images, crs, width) if index_path else None
+            index = Index(Path(index_path), images, crs) if index_path else None
             locations: dict[Path, Optional[Location]] = {}
             for i, image in enumerate(images):
                 job.report(i / len(images))
                 try:
-                    locations[image] = (index and index.locate(image)) or locate_image(image, crs, width)
+                    locations[image] = (index and index.locate(image)) or locate_image(image, crs)
                 except RuntimeError:  # unreadable; georeferencing will tell why
                     locations[image] = None
             return locations
@@ -257,9 +250,13 @@ class BatchDialog(QDialog):
         self._locations = {image: location or self._answers.get(image) for image, location in locations.items()}
         self._show_rows()
 
+    def _location_of(self, image: Path) -> Optional[Location]:
+        location = self._locations.get(image)
+        return location and location.assuming(self._width.value())
+
     def _show_on_map(self, image: Path) -> None:
         """Zoom to the result, or to where the image is supposed to be."""
-        target, location = self._target(image), self._locations.get(image)
+        target, location = self._target(image), self._location_of(image)
         if target.exists():
             layers = [layer for _, layer in find_layers([target])] or [add_result(target, image)]
             place = QgsReferencedRectangle(layers[0].extent(), layers[0].crs())
@@ -307,11 +304,12 @@ class BatchDialog(QDialog):
             self._jobs.warn(str(error))
             return
         folder, options, use_gpu = self._folder.filePath(), self._options.options(), self._options.use_gpu()
-        locations, save_points = dict(self._locations), self._save_points.isChecked()
+        locations = {image: self._location_of(image) for image in images}
+        save_points = self._save_points.isChecked()
 
         def work(job: Job) -> None:
             def locate(image: Path) -> Optional[Location]:
-                return locations.get(image) or window or (assistant and assistant.locate(image, job.check))
+                return locations[image] or window or (assistant and assistant.locate(image, job.check))
 
             network = runtime.load_network(use_gpu)
             for outcome in georeference_many(
@@ -349,7 +347,6 @@ class BatchDialog(QDialog):
             if self._target(image) in self._hidden:
                 add_result(self._target(image), image)
         self._hidden = set()
-        self._unlock()
         self._show_rows()
         found = [self._outcomes[image][0] for image in images if image in self._outcomes]
         if found:

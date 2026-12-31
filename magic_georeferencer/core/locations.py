@@ -38,7 +38,7 @@ from .basemaps import matching_crs
 from .errors import GeoreferencingError
 from .raster import image_size, open_raster
 
-DEFAULT_WIDTH = 1000.0  # metres that an image is assumed to cover if only its position is known
+DEFAULT_WIDTH = 1000.0  # metres that the longer side of an image is assumed to be if only its centre is known
 
 # Columns of tables, in lower case
 LONGITUDE = ("lon", "lng", "long", "longitude", "x", "gps_lon", "center_lon")
@@ -55,6 +55,15 @@ class Location(NamedTuple):
     view: View
     source: str  # how we know, in words
     reference: Optional[str] = None  # the kind of map to match it with ("map" or "imagery"), if that is clear
+    size_known: bool = True  # if not, it is just DEFAULT_WIDTH
+
+    def assuming(self, width: float) -> "Location":
+        """The same place with `width` metres for the longer side of the image, unless its size is known."""
+        if self.size_known:
+            return self
+        factor = width / DEFAULT_WIDTH
+        view = self.view._replace(width=factor * self.view.width, height=factor * self.view.height)
+        return self._replace(view=view, size_known=True)
 
 
 # --- from places to views ---
@@ -108,9 +117,9 @@ def view_around(
 # --- from the image itself ---
 
 
-def locate_image(image: Path, crs: QgsCoordinateReferenceSystem, width: float = DEFAULT_WIDTH) -> Optional[Location]:
+def locate_image(image: Path, crs: QgsCoordinateReferenceSystem) -> Optional[Location]:
     """What the image file and its sidecar files say. `crs` is assumed for coordinates that come without one."""
-    return _from_georeferencing(image, crs) or _from_photo(image, width)
+    return _from_georeferencing(image, crs) or _from_photo(image)
 
 
 def _from_georeferencing(image: Path, crs: QgsCoordinateReferenceSystem) -> Optional[Location]:
@@ -133,7 +142,7 @@ def _from_georeferencing(image: Path, crs: QgsCoordinateReferenceSystem) -> Opti
     return view and Location(view, "georeferencing in the file")
 
 
-def _from_photo(image: Path, width: float) -> Optional[Location]:
+def _from_photo(image: Path) -> Optional[Location]:
     path = str(image)
     point, found = QgsExifTools.getGeoTag(path)
     if not found or (point.x() == 0 and point.y() == 0):
@@ -147,10 +156,10 @@ def _from_photo(image: Path, width: float) -> Optional[Location]:
             "Xmp.drone-dji.GimbalYawDegree",
         )
     )
-    if height and focal_length and height > 0:
-        width = height * 36 / focal_length  # 35 mm film is 36 mm wide
+    size_known = bool(height and focal_length and height > 0)
+    width = height * 36 / focal_length if size_known else DEFAULT_WIDTH  # 35 mm film is 36 mm wide
     view = view_around(QgsPointXY(point), QgsCoordinateReferenceSystem("EPSG:4326"), image, width, heading or 0.0)
-    return view and Location(view, "GPS position of the photo", "imagery")
+    return view and Location(view, "GPS position of the photo", "imagery", size_known)
 
 
 # --- from a list of images ---
@@ -176,11 +185,9 @@ class Index:
 
     MAX_GAP = 600  # seconds between a photo and the beginning or end of a track
 
-    def __init__(
-        self, path: Path, images: Iterable[Path], crs: QgsCoordinateReferenceSystem, width: float = DEFAULT_WIDTH
-    ):
-        """`crs` is assumed for coordinates that come without one, `width` if there is no column for it."""
-        self._name, self._crs, self._width = path.name, crs, width
+    def __init__(self, path: Path, images: Iterable[Path], crs: QgsCoordinateReferenceSystem):
+        """`crs` is assumed for coordinates that come without one."""
+        self._name, self._crs = path.name, crs
         wanted = {name for image in images for name in _names(image.name)}
         columns: dict[tuple[int, str], dict[str, _Entry]] = {}  # layer and column -> name of an image -> entry
         track: list[tuple[float, QgsPointXY, QgsCoordinateReferenceSystem]] = []
@@ -211,13 +218,12 @@ class Index:
     def locate(self, image: Path) -> Optional[Location]:
         for name in _names(image.name):
             if name in self._entries:
-                view = self._view(image, self._entries[name])
-                return view and Location(view, f"listed in {self._name}")
+                return self._location(image, self._entries[name], f"listed in {self._name}")
         time = _time_taken(image) if self._track else None
         if time is None or not self._times[0] - self.MAX_GAP <= time <= self._times[-1] + self.MAX_GAP:
             return None
-        view = self._view(image, _Entry(*self._position_at(time), None, None))
-        return view and Location(view, f"time of the photo and track in {self._name}", "imagery")
+        entry = _Entry(*self._position_at(time), None, None)
+        return self._location(image, entry, f"time of the photo and track in {self._name}", "imagery")
 
     def _position_at(self, time: float) -> tuple[QgsRectangle, QgsCoordinateReferenceSystem]:
         i = bisect_left(self._times, time)
@@ -227,14 +233,18 @@ class Index:
         point = start + (end - start) * fraction
         return QgsRectangle(point, point), crs
 
-    def _view(self, image: Path, entry: _Entry) -> Optional[View]:
+    def _location(self, image: Path, entry: _Entry, source: str, reference: Optional[str] = None) -> Optional[Location]:
         extent, crs = entry.extent, entry.crs
         if not crs.isValid():
             corners = (extent.xMinimum(), extent.yMinimum()), (extent.xMaximum(), extent.yMaximum())
             crs = _likely_crs([QgsPointXY(x, y) for x, y in corners], self._crs)
+        size_known = True
         if extent.width() > 0 and extent.height() > 0:
-            return view_from_extent(extent, crs)
-        return view_around(extent.center(), crs, image, entry.width or self._width, entry.rotation or 0.0)
+            view = view_from_extent(extent, crs)
+        else:
+            size_known = bool(entry.width)
+            view = view_around(extent.center(), crs, image, entry.width or DEFAULT_WIDTH, entry.rotation or 0.0)
+        return view and Location(view, source, reference, size_known)
 
 
 def _read_list(path: Path) -> Iterator[tuple[int, dict[str, Any], QgsGeometry, QgsCoordinateReferenceSystem]]:

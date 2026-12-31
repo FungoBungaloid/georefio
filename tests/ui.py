@@ -2,6 +2,7 @@
 
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QTextDocumentFragment
+from qgis.PyQt.QtTest import QTest
 from qgis.PyQt.QtWidgets import QAbstractButton, QComboBox, QLabel, QWidget
 
 
@@ -9,7 +10,7 @@ def press(widget: QWidget, text: str) -> None:
     """Click the button with this text."""
     (button,) = [button for button in _visible(widget, QAbstractButton) if button.text() == text]
     assert button.isEnabled(), f"{text} is disabled"
-    button.click()
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)  # unlike click(), it can move the focus, too
 
 
 def follow(widget: QWidget, link: str) -> None:
