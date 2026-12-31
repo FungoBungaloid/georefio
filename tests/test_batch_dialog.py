@@ -196,7 +196,7 @@ def test_declining_to_ask_a_vision_model(dialog, monkeypatch, wait):
     monkeypatch.setattr(VisionDialog, "ask", ask)
     choose(dialog, "Ask a vision model")
     press(dialog, "Georeference")
-    wait(lambda: ask.called)
+    wait(lambda: ask.called and dialog._settings.isEnabled())
     assert not dialog._jobs.busy
     assert rows(dialog, RESULT) == ["", ""]
 
