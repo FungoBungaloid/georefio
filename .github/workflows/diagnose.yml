@@ -7,16 +7,33 @@ permissions:
 
 jobs:
   macos:
+    name: ${{ matrix.code }}
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [old, new]
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: mamba-org/setup-micromamba@v3
         with:
           environment-name: qgis
           create-args: qgis=3.44 python=3.12 pytest
           init-shell: none
+      - run: sysctl -a | grep -E "perflevel|physicalcpu|logicalcpu|hw.ncpu|brand_string" || true
+      - name: Go back to the code that crashed, but keep the fast network
+        if: matrix.code == 'old'
+        run: |
+          cp tools/mac.py magic_georeferencer/matchanything/network.py $RUNNER_TEMP
+          git checkout -q c06fd00
+          cp $RUNNER_TEMP/network.py magic_georeferencer/matchanything/network.py
+          cp $RUNNER_TEMP/mac.py tools/mac.py
       - name: What makes QGIS crash at the end?
+        env:
+          PYTHONFAULTHANDLER: 1
         run: |
           set +e
           log=$HOME/Library/Logs/DiagnosticReports
@@ -24,25 +41,13 @@ jobs:
             name=$1; shift
             micromamba run -n qgis "$@" > out.txt 2>&1
             code=$?
-            echo "exit code $code: $name"
-            [ $code = 0 ] || tail -n 4 out.txt
+            echo "$(date +%T) exit code $code: $name: $(grep -E '(passed|failed).* in ' out.txt)"
+            [ $code = 0 ] || tail -n 30 out.txt
           }
-          start='import os; os.environ.setdefault("QT_QPA_PLATFORM", "offscreen"); from qgis.core import *; a = QgsApplication([], '
-          try "import" python -c 'import qgis.core'
-          try "without a screen" python -c "$start False); a.initQgis(); a.exitQgis()"
-          try "with windows" python -c "$start True); a.initQgis(); a.exitQgis()"
-          try "with windows, then deleted" python -c "$start True); a.initQgis(); a.exitQgis(); del a"
-          try "with a password" python -c "$start True); a.initQgis(); a.authManager().setMasterPassword('x', True); a.exitQgis(); del a"
-          try "with a map window" python -c "$start True); a.initQgis(); from qgis.gui import QgsMapCanvas; c = QgsMapCanvas(); c.show(); a.processEvents(); c.close(); del c; a.exitQgis(); del a"
-          try "with the network" python tools/mac.py load
-          for file in tests/test_*.py; do
-            [ $file = tests/test_end_to_end.py ] || try $file python -m pytest -q $file
-          done
-          sleep 15
+          for i in 1 2 3 4 5; do try "without the network, $i" python -m pytest; done
+          try "network only" python -m pytest --model tests/test_end_to_end.py
+          for i in 1 2 3; do try "everything, $i" python -m pytest --model; done
+          sleep 20
           ls -la $log
           python3 tools/mac.py reports $log
-      - name: Why is matching slow?
-        if: always()
-        run: |
-          sysctl machdep.cpu.brand_string hw.ncpu hw.physicalcpu hw.memsize
-          micromamba run -n qgis python tools/mac.py time
+          true
