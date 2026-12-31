@@ -24,6 +24,7 @@ from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QCoreApplication, QEvent, Qt
 
 import magic_georeferencer
+from magic_georeferencer import processing_provider
 from magic_georeferencer.core import runtime
 from magic_georeferencer.core.basemaps import automatic_sources, tile_sources
 from magic_georeferencer.core.errors import explain
@@ -32,6 +33,7 @@ from magic_georeferencer.ui import options
 from magic_georeferencer.ui.jobs import Job, JobBox
 
 FOLDER = Path(magic_georeferencer.__file__).parent
+EXTENT = f"{town.LEFT},{town.LEFT + 3000},{town.TOP - 3000},{town.TOP} [EPSG:3857]"
 
 
 @pytest.fixture
@@ -193,12 +195,24 @@ def run(plan, tmp_path, **parameters):
 
 
 def test_algorithm(plugin, plan, map_layer, tmp_path):
-    extent = f"{town.LEFT},{town.LEFT + 3000},{town.TOP - 3000},{town.TOP} [EPSG:3857]"
-    results = run(plan, tmp_path, EXTENT=extent, LAYERS=[map_layer], CRS="EPSG:2056", TRANSFORMATION="affine")
+    results = run(plan, tmp_path, EXTENT=EXTENT, LAYERS=[map_layer], CRS="EPSG:2056", TRANSFORMATION="affine")
     assert QgsRasterLayer(results["OUTPUT"]).crs().authid() == "EPSG:2056"
     assert Path(results["POINTS"]).exists()
     assert results["COVERAGE"] > 0.9
     assert results["DEVIATION"] < 0.1
+
+
+def test_algorithm_with_online_maps(plugin, plan, tmp_path, monkeypatch):
+    used, match_image = [], processing_provider.match_image
+
+    def match(image, location, basemaps, *others):
+        used.append([basemap.name for basemap in basemaps])
+        return match_image(image, location, basemaps, *others)
+
+    monkeypatch.setattr(processing_provider, "match_image", match)
+    run(plan, tmp_path, EXTENT=EXTENT)
+    run(plan, tmp_path, EXTENT=EXTENT, REFERENCE="Esri World Imagery")
+    assert used == [["OpenStreetMap", "Esri World Imagery"], ["Esri World Imagery"]]
 
 
 def test_algorithm_takes_the_coordinate_system_of_the_project(plugin, plan, map_layer, tmp_path):
