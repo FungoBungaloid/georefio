@@ -368,6 +368,7 @@ class BatchDialog(QDialog):
         self.add(dropped_files(event))
 
     def changeEvent(self, event) -> None:
+        super().changeEvent(event)
         if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
             for image in self._by_hand & self._items.keys():  # it may have a result now
                 self._show_row(image)
