@@ -283,7 +283,7 @@ class Panel(QgsDockWidget):
 
         def restore() -> None:
             if was_shown:
-                add_result(target, match.image)
+                self._result_id = add_result(target, match.image).id()
 
         self._jobs.run(
             f"Writing {target.name}",

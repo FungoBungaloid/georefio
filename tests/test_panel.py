@@ -22,6 +22,7 @@ from ui import choose, drop, files, follow, press, text_of
 from magic_georeferencer.core import runtime
 from magic_georeferencer.core.aligner import View
 from magic_georeferencer.core.errors import GeoreferencingError
+from magic_georeferencer.core.georeferencer import Match, Solution
 from magic_georeferencer.core.locations import Location
 from magic_georeferencer.core.transforms import TRANSFORMS
 from magic_georeferencer.ui.panel import Panel, VisionDialog
@@ -76,6 +77,25 @@ def test_other_options_change_the_result_without_matching_again(positioned, monk
     wait(lambda: "Transformation: Affine" in text_of(positioned))
     positioned._options._crs.setCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
     wait(lambda: [layer.crs().authid() for layer in layers("Köniz 1890_georef")] == ["EPSG:4326"])
+
+
+def test_older_result_stays_if_writing_fails(positioned, monkeypatch, wait):
+    press(positioned, "Georeference")
+    wait(lambda: "Done." in text_of(positioned))
+    monkeypatch.setattr(Match, "write", MagicMock(side_effect=RuntimeError("The disk is full")))
+    positioned._options.setCollapsed(False)
+    choose(positioned, TRANSFORMS["affine"].label)
+    wait(lambda: "⚠ The disk is full" in text_of(positioned))
+    (result,) = layers("Köniz 1890_georef")
+    positioned._result_opacity.setValue(40)
+    assert result.opacity() == pytest.approx(0.4)
+
+
+def test_result_that_should_be_checked(positioned, monkeypatch, wait):
+    monkeypatch.setattr(Solution, "RELIABLE_COVERAGE", 1.1)
+    press(positioned, "Georeference")
+    wait(lambda: "Please check the result." in text_of(positioned))
+    assert "Done." not in text_of(positioned)
 
 
 def test_nothing_has_to_be_scrolled_sideways(positioned, iface, wait):

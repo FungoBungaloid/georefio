@@ -24,6 +24,7 @@ from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QCoreApplication, QEvent, Qt
 
 import magic_georeferencer
+from magic_georeferencer.core import runtime
 from magic_georeferencer.core.basemaps import automatic_sources, tile_sources
 from magic_georeferencer.core.errors import explain
 from magic_georeferencer.core.raster import COMPRESSION, RESAMPLING
@@ -213,6 +214,13 @@ def test_algorithm_needs_a_position(plugin, plan, map_layer, tmp_path):
 
 def test_algorithm_needs_an_image_file(plugin, plan, tmp_path):
     assert "is not an image file" in run(plan, tmp_path, IMAGE=automatic_sources()[0].layer())
+
+
+def test_download_algorithm(plugin, monkeypatch):
+    monkeypatch.setattr(runtime, "install", lambda progress: progress(0.5, "Downloading"))
+    feedback = QgsProcessingFeedback()
+    assert algorithm("download").run({}, QgsProcessingContext(), feedback) == ({}, True)
+    assert "Ready. The files are in" in feedback.textLog()
 
 
 def test_help(plugin):

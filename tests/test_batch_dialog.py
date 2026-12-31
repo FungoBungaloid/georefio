@@ -191,6 +191,16 @@ def test_asking_a_vision_model_only_about_unknown_images(dialog, images, monkeyp
     assert asked == images[1:]
 
 
+def test_declining_to_ask_a_vision_model(dialog, monkeypatch, wait):
+    ask = MagicMock(return_value=None)
+    monkeypatch.setattr(VisionDialog, "ask", ask)
+    choose(dialog, "Ask a vision model")
+    press(dialog, "Georeference")
+    wait(lambda: ask.called)
+    assert not dialog._jobs.busy
+    assert rows(dialog, RESULT) == ["", ""]
+
+
 def test_cancelling(dialog, images, monkeypatch, wait):
     second, match_image = threading.Event(), batch.match_image
 
@@ -213,6 +223,25 @@ def test_cancelling(dialog, images, monkeypatch, wait):
     assert rows(dialog, RESULT)[1] == ""
 
 
+def test_cancelling_keeps_older_results(dialog, monkeypatch, wait):
+    press(dialog, "Georeference")
+    wait(lambda: "1 done" in text_of(dialog))
+    started = threading.Event()
+
+    def match(image, location, basemaps, network, progress):
+        started.set()
+        while True:
+            progress(0.1, "Searching")
+
+    monkeypatch.setattr(batch, "match_image", match)
+    dialog._replace.setChecked(True)
+    press(dialog, "Georeference")
+    wait(started.is_set)
+    assert results() == []
+    press(dialog, "Cancel")
+    wait(lambda: results() == ["Köniz 1890_georef"])
+
+
 def test_correcting_one_by_hand(dialog, images):
     select(dialog, 1)
     press(dialog, "Position by hand…")
@@ -229,6 +258,12 @@ def test_showing_images_on_the_map(dialog, iface, wait):
     iface.mapCanvas().setExtent(QgsRectangle(0, 0, 10, 10))
     dialog._table.itemDoubleClicked.emit(dialog._table.topLevelItem(0), 0)
     assert iface.mapCanvas().extent().center().x() == pytest.approx(MIDDLE[0])
+    dialog._add_layers.setChecked(False)
+    press(dialog, "Georeference")
+    wait(lambda: "1 done" in text_of(dialog))
+    assert results() == []
+    dialog._table.itemDoubleClicked.emit(dialog._table.topLevelItem(0), 0)
+    assert results() == ["Köniz 1890_georef"]
 
 
 def test_removing_images(dialog):

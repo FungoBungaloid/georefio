@@ -4,16 +4,19 @@ import base64
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 import numpy as np
 import pytest
 import town
 from qgis.core import QgsSettings
 from qgis.PyQt.QtGui import QImage
+from ui import choose, press, text_of
 
 from magic_georeferencer.core import vision
 from magic_georeferencer.core.errors import GeoreferencingError
 from magic_georeferencer.core.vision import SERVICES, Assistant
+from magic_georeferencer.ui.vision_dialog import VisionDialog
 
 ANSWER = {"explanation": "The loop of the Aare in “Bern”.", "known": True, "heading": 0, "kind": "map"}
 ANSWER.update(west=7.4, south=46.9, east=7.5, north=47.0)
@@ -179,3 +182,27 @@ def test_unencrypted_keys_of_earlier_versions_are_taken_over_once(monkeypatch):
     assistant.save()
     assert not QgsSettings().contains(vision.OLD_KEYS + "anthropic")
     assert Assistant.from_settings("anthropic").key == "old key"
+
+
+def test_nothing_is_sent_or_kept_without_consent(monkeypatch):
+    monkeypatch.setattr(vision, "_session_keys", {})
+    answers, seen = ["Cancel", "Send"], []
+
+    def answer(dialog):
+        dialog.show()
+        seen.append(text_of(dialog))
+        choose(dialog, SERVICES["openai"].label)
+        dialog._key.setText("my key")
+        press(dialog, answers.pop(0))
+        return dialog.result()
+
+    monkeypatch.setattr(VisionDialog, "exec", answer)
+    assert VisionDialog.ask([Path("a.jpg")]) is None
+    assert "copy of a.jpg is sent" in seen[0]
+    assert Assistant.from_settings().service == "anthropic"
+    assert Assistant.from_settings("openai").key != "my key"
+
+    assistant = VisionDialog.ask([Path("a.jpg"), Path("b.jpg")])
+    assert "copy of 2 images is sent" in seen[1]
+    assert (assistant.url, assistant.model, assistant.key) == (*SERVICES["openai"][1:3], "my key")
+    assert vars(Assistant.from_settings()) == vars(assistant)

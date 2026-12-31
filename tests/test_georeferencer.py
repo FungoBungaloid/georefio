@@ -149,6 +149,14 @@ def test_report_goes_on_where_it_ended(known_answer, map_layer, plan, tmp_path):
     assert text.count("done") == 2
 
 
+def test_report_that_cannot_be_written(known_answer, map_layer, plan, caplog):
+    """It may be open in a spreadsheet program, for example."""
+    plan.with_name(REPORT).mkdir()
+    (outcome,) = run([plan], None, map_layer)
+    assert outcome.status == "done"
+    assert "Can't add" in caplog.text
+
+
 def test_results_next_to_the_images(known_answer, map_layer, plan):
     (outcome,) = run([plan], None, map_layer)
     assert outcome.target == plan.with_name("Köniz 1890_georef.tif")
