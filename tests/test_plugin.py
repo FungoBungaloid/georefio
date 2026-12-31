@@ -170,10 +170,13 @@ def test_algorithm_needs_a_position(plugin, plan, map_layer, tmp_path):
 
 
 def test_help(plugin):
+    guide = (FOLDER.parent / "docs" / "user-guide.md").read_text(encoding="utf-8")
     for name in "georeference", "download":
         text = algorithm(name).shortHelpString()
         assert text
         assert "\n " not in text
+        section = algorithm(name).helpUrl().partition("#")[2]
+        assert f"(#{section})" in guide  # it is in the table of contents
 
 
 # --- files that come with the plugin ---

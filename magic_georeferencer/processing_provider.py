@@ -24,6 +24,7 @@ from qgis.core import (
 )
 from qgis.PyQt.QtGui import QIcon
 
+from . import HELP_URL
 from .core import runtime
 from .core.basemaps import Basemap, automatic_sources, matching_crs, tile_sources
 from .core.errors import Cancelled, GeoreferencingError, explain
@@ -64,6 +65,9 @@ class _Algorithm(QgsProcessingAlgorithm):
 
     def shortHelpString(self) -> str:
         return cleandoc(type(self).__doc__)
+
+    def helpUrl(self) -> str:
+        return HELP_URL + "#processing-toolbox-scripts-and-command-line"
 
 
 class Georeference(_Algorithm):

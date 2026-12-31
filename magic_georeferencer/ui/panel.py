@@ -22,6 +22,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from .. import HELP_URL
 from ..core import runtime
 from ..core.aligner import View
 from ..core.basemaps import array_to_image, automatic_sources
@@ -37,7 +38,6 @@ from .overlay import ImageOverlay
 from .vision_dialog import VisionDialog
 from .widgets import button, column, dropped_files, form, opacity_slider, row, text_label
 
-HELP_URL = "https://github.com/FungoBungaloid/georefio/blob/main/docs/user-guide.md"
 PREVIEW_SIZE = 1500  # pixels
 
 
