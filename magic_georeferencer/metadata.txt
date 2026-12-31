@@ -10,6 +10,8 @@ version=2.0.0
 changelog=See https://github.com/FungoBungaloid/georefio/blob/main/CHANGELOG.md
 qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
+# for builds of QGIS 3 with Qt 6
+supportsQt6=yes
 hasProcessingProvider=yes
 author=Magic Georeferencer Team
 email=contact@example.com

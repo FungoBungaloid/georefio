@@ -24,9 +24,10 @@ from .imaging import Pyramid, to_gray
 from .robust import are_few, best_kind, block_weights, find_similarity, fit_robust, is_tilted
 from .transforms import TRANSFORMS, Transform
 
-SIZE = 832  # pixels along the longer side of what the network sees; it was trained at this size
-OTHER_SIZE = 704  # but some images match much better in slightly smaller pictures, ...
-SEARCH_SIZE = 1024  # ... and in pictures of a larger area, whole map sheets would be too small to be recognized
+# Pixels along the longer side of what the network sees
+SIZE = 832  # it was trained at this size, ...
+OTHER_SIZE = 704  # ... but some images match much better in slightly smaller pictures
+SEARCH_SIZE = 1024  # shows a larger area than the image, which would be too small to recognize otherwise
 MARGIN = 1.2  # when searching, look at an area this much larger than the expected one
 SCALES = (1.0, 0.7, 1.4, 2.0, 0.5)  # of the image, relative to the expected size ...
 WIDE_SCALES = (1.0, 0.5, 2.0, 0.25, 4.0)  # ... and if that is only a guess
