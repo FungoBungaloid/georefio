@@ -13,6 +13,7 @@ from .basemaps import Basemap
 from .errors import GeoreferencingError, explain
 from .georeferencer import Options, Solution, match_image
 from .locations import Location
+from .raster import check_target
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +93,7 @@ def georeference_many(
                 )
             targets.add(target)
             target.parent.mkdir(parents=True, exist_ok=True)
+            check_target(image, target)
             location = locate(image)
             if location is None:
                 raise GeoreferencingError("The position is unknown.")

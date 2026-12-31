@@ -219,6 +219,10 @@ def test_correcting_one_by_hand(dialog, images):
     target = images[0].parent / "georeferenced" / "unlisted_georef.tif"
     dialog._open_in_panel.assert_called_once_with(images[1], target)
     assert target.parent.is_dir()
+    assert "busy" not in text_of(dialog)
+    dialog._open_in_panel.return_value = False
+    press(dialog, "Position by hand…")
+    assert "The panel is still busy" in text_of(dialog)
 
 
 def test_showing_images_on_the_map(dialog, iface, wait):

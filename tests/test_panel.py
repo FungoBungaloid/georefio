@@ -152,6 +152,10 @@ def test_files_are_not_replaced_without_asking(positioned, plan, monkeypatch):
     press(positioned, "Georeference")
     assert "the image itself is never changed" in text_of(positioned)
 
+    positioned._target.setFilePath(str(plan.parent / "missing" / "result.tif"))
+    press(positioned, "Georeference")
+    assert "Can't write" in text_of(positioned)
+
     positioned._target.setFilePath("")
     press(positioned, "Georeference")
     assert "choose a file" in text_of(positioned)
@@ -167,7 +171,7 @@ def test_nothing_found(positioned, monkeypatch, wait):
     press(positioned, "Georeference")  # may try again
 
 
-def test_cancelling(positioned, monkeypatch, wait):
+def test_cancelling(positioned, plan, monkeypatch, wait):
     started, map_loaded = threading.Event(), threading.Event()
 
     def match_image(image, location, basemaps, network, progress):
@@ -178,6 +182,7 @@ def test_cancelling(positioned, monkeypatch, wait):
     monkeypatch.setattr("magic_georeferencer.ui.panel.match_image", match_image)
     press(positioned, "Georeference")
     wait(started.is_set)
+    assert not positioned.open(plan)
     press(positioned, "Cancel")
     assert "Cancelling…" in text_of(positioned)
     map_loaded.set()

@@ -30,7 +30,7 @@ from .core.basemaps import Basemap, automatic_sources, matching_crs, tile_source
 from .core.errors import Cancelled, GeoreferencingError, explain
 from .core.georeferencer import Options, match_image
 from .core.locations import DEFAULT_WIDTH, Index, Location, camera_rotation, locate_image, view_from_extent
-from .core.raster import COMPRESSION, RESAMPLING
+from .core.raster import COMPRESSION, RESAMPLING, check_target
 from .core.transforms import TRANSFORMS
 
 ICON = str(Path(__file__).with_name("icon.png"))
@@ -174,6 +174,7 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
         points = self.parameterAsFileOutput(parameters, self.POINTS, context)
 
         def work(progress: Callable[..., None]) -> dict:
+            check_target(self._image, Path(target))
             location = self._locate(parameters, context, options)
             feedback.pushInfo(f"Position: {location.source}")
             match = match_image(

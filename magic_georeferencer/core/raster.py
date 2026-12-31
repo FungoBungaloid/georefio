@@ -5,6 +5,7 @@ to QGIS and all its plugins. The functions here work with both and always raise 
 """
 
 import os
+from contextlib import suppress
 from pathlib import Path
 from typing import Callable
 
@@ -57,6 +58,24 @@ def read_image(path: Path, max_size: int) -> np.ndarray:
     return np.dstack([colors, opaque.astype(np.uint8) * 255])
 
 
+def check_target(source: Path, target: Path) -> None:
+    """Raise an error if the result can't be written there. It is better to know that before minutes of matching."""
+    # Comparing names isn't enough: some systems don't care about upper and lower case, for example.
+    if source.exists() and target.exists() and source.samefile(target):
+        raise RuntimeError("Please save the result under another name: the image itself is never changed.")
+    try:
+        _unfinished(target).touch()
+    except OSError as error:
+        raise RuntimeError(f"Can't write {target}: {error.strerror}") from error
+    with suppress(OSError):  # e.g. if a virus scanner is looking at it
+        _unfinished(target).unlink()
+
+
+def _unfinished(target: Path) -> Path:
+    """The file that becomes the result when it is complete."""
+    return target.with_name(target.stem + ".part.tif")
+
+
 def write_georeferenced(
     source: Path,
     target: Path,
@@ -67,8 +86,7 @@ def write_georeferenced(
     progress: Callable[[float], None] = lambda fraction: None,
 ) -> None:
     """Write `source`, warped with `transform`, as a cloud optimized GeoTIFF with transparent surroundings."""
-    if is_same_file(source, target):
-        raise RuntimeError(f"Can't write {target}: This is the image itself, which is never changed.")
+    check_target(source, target)
     problem, image = f"Can't write {target}", _with_plain_colors(open_raster(source))
     if image.RasterCount - _has_alpha(image) not in (1, 3) or image.GetRasterBand(1).DataType != gdal.GDT_Byte:
         compression = "lossless"  # JPEG can't store such images, and GDAL would write an empty one
@@ -87,13 +105,12 @@ def write_georeferenced(
             stopped.append(error)
         return not stopped
 
-    partial = target.with_name(target.stem + ".part.tif")
     straight = transform.kind in ("similarity", "affine")
     try:
         written = _call(
             problem,
             gdal.Warp,
-            str(partial),
+            str(_unfinished(target)),
             placed,
             format="COG",
             xRes=pixel,
@@ -107,13 +124,13 @@ def write_georeferenced(
             **({"polynomialOrder": 1} if straight else {"tps": True}),
         )
         del written  # closes the file
-        os.replace(partial, target)
+        os.replace(_unfinished(target), target)
     except RuntimeError:
         if stopped:
             raise stopped.pop() from None  # popped, or it would keep itself and the open files alive
         raise
     finally:
-        partial.unlink(missing_ok=True)
+        _unfinished(target).unlink(missing_ok=True)
 
 
 def _pixel_size(transform: Transform, size: np.ndarray) -> float:
@@ -146,11 +163,6 @@ def _control_grid(transform: Transform, size: np.ndarray) -> list:
     return [
         gdal.GCP(x, y, 0, column, row) for (x, y), (column, row) in zip(transform(pixels).tolist(), pixels.tolist())
     ]
-
-
-def is_same_file(first: Path, second: Path) -> bool:
-    """However their names are written: some systems don't care about upper and lower case, for example."""
-    return first.exists() and second.exists() and first.samefile(second)
 
 
 def open_raster(path: Path) -> gdal.Dataset:

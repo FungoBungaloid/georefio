@@ -75,7 +75,8 @@ class Plugin:
         if self._batch:
             self._batch.unload()
 
-    def _open_panel(self, image: Optional[Path] = None, target: Optional[Path] = None) -> None:
+    def _open_panel(self, image: Optional[Path] = None, target: Optional[Path] = None) -> bool:
+        """Show the panel. Returns whether it has opened the image."""
         if not self._panel:
             from .ui.panel import Panel
 
@@ -83,8 +84,7 @@ class Plugin:
             if not self._iface.mainWindow().restoreDockWidget(self._panel):  # to where it was the last time
                 self._iface.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._panel)
         self._panel.setUserVisible(True)
-        if image:
-            self._panel.open(image, target)
+        return image is not None and self._panel.open(image, target)
 
     def _toggle_panel(self) -> None:
         if self._panel and self._panel.isUserVisible():

@@ -47,7 +47,7 @@ ICONS = {"done": "/mIconSuccess.svg", "please check": "/mIconWarning.svg", "fail
 class BatchDialog(QDialog):
     """A list of images: where they are and what has become of them. Work goes on while the window is closed."""
 
-    def __init__(self, iface, open_in_panel: Callable[[Path, Path], None]):
+    def __init__(self, iface, open_in_panel: Callable[[Path, Path], bool]):
         super().__init__(iface.mainWindow())
         self.setWindowTitle("Georeference many images")
         self.setAcceptDrops(True)
@@ -286,9 +286,11 @@ class BatchDialog(QDialog):
         target = self._target(image)
         with suppress(OSError):  # the panel will say so if the folder is missing
             target.parent.mkdir(parents=True, exist_ok=True)
-        self._outcomes.pop(image, None)
-        self._by_hand.add(image)
-        self._open_in_panel(image, target)
+        if self._open_in_panel(image, target):
+            self._outcomes.pop(image, None)
+            self._by_hand.add(image)
+        else:
+            self._jobs.warn("The panel is still busy with another image.")
 
     # --- georeferencing ---
 

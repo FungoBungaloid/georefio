@@ -30,7 +30,7 @@ from ..core.batch import target_of
 from ..core.errors import GeoreferencingError
 from ..core.georeferencer import Match, Solution, match_image
 from ..core.locations import Location, camera_rotation, locate_image, view_from_corners
-from ..core.raster import is_same_file, read_image
+from ..core.raster import check_target, read_image
 from .jobs import JobBox
 from .layers import add_matches, add_result, hide_layer, remove_layers
 from .options import OptionsBox, ReferenceCombo, default_crs, setup_box
@@ -190,13 +190,14 @@ class Panel(QgsDockWidget):
 
     # --- from the image to its position ---
 
-    def open(self, image: Path, target: Optional[Path] = None) -> None:
-        """Begin with an image, and maybe a file for its result. Nothing that is still going on gets interrupted."""
+    def open(self, image: Path, target: Optional[Path] = None) -> bool:
+        """Begin with an image, and maybe a file for its result. Refuses to interrupt what is still going on."""
         if self._jobs.busy:
-            return
+            return False
         self._file.setFilePath("")  # so that the same image can be opened again
         self._file.setFilePath(str(image))
         self._target.setFilePath(str(target or target_of(image, image.parent)))
+        return True
 
     def _load_image(self, text: str) -> None:
         image = Path(text)
@@ -249,36 +250,27 @@ class Panel(QgsDockWidget):
 
     def _georeference(self) -> None:
         image, view, use_gpu = self._image, self._overlay.view(), self._options.use_gpu()
-        if view is None:
-            self._jobs.warn("The project needs a coordinate system that is valid here.")
-            return
+        target = Path(self._target.filePath())
         try:
+            if view is None:
+                raise GeoreferencingError("The project needs a coordinate system that is valid here.")
+            if target.is_dir():  # as is Path("")
+                raise GeoreferencingError("Please choose a file for the result.")
+            check_target(image, target)
             basemaps = self._reference.basemaps([image])
-        except GeoreferencingError as error:
+        except (GeoreferencingError, RuntimeError) as error:
             self._jobs.warn(str(error))
             return
-        if self._may_write(Path(self._target.filePath())):
-            location = Location(view, "map window")
-            self._jobs.run(
-                f"Georeferencing {image.name}",
-                lambda job: match_image(image, location, basemaps, runtime.load_network(use_gpu), job.report),
-                partial(self._write_result, True),
-            )
-
-    def _may_write(self, target: Path) -> bool:
-        if target.is_dir():  # as is Path("")
-            self._jobs.warn("Please choose a file for the result.")
-        elif is_same_file(target, self._image):
-            self._jobs.warn("Please save the result under another name: the image itself is never changed.")
-        elif not target.parent.is_dir():
-            self._jobs.warn(f"The folder {target.parent} does not exist.")
-        else:
-            return (
-                not target.exists()
-                or QMessageBox.question(self, "Replace file", f"{target.name} exists already. Replace it?")
-                == QMessageBox.StandardButton.Yes
-            )
-        return False
+        if target.exists():
+            answer = QMessageBox.question(self, "Replace file", f"{target.name} exists already. Replace it?")
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        location = Location(view, "map window")
+        self._jobs.run(
+            f"Georeferencing {image.name}",
+            lambda job: match_image(image, location, basemaps, runtime.load_network(use_gpu), job.report),
+            partial(self._write_result, True),
+        )
 
     def _update_result(self) -> None:
         """Apply other options. This doesn't require matching again."""

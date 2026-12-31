@@ -195,16 +195,20 @@ def test_nothing_gets_lost_if_jpeg_cannot_store_it(bands, data_type, tmp_path):
     assert (result[:bands].max(axis=(1, 2)) == 200).all()
 
 
-def test_unwritable_files(both_kinds_of_errors, marked_image, tmp_path):
-    with pytest.raises(RuntimeError, match=r"Can't write .*result\.tif: .*No such file"):
-        write_georeferenced(marked_image, tmp_path / "missing" / "result.tif", AFFINE, WKT)
+def test_failing_to_write(both_kinds_of_errors, tmp_path):
+    damaged = raster(tmp_path / "damaged.tif", np.full((1, 300, 400), 200))
+    damaged.write_bytes(damaged.read_bytes()[:60_000])
+    for target in tmp_path / "result.tif", tmp_path / "missing" / "result.tif":
+        with pytest.raises(RuntimeError, match=r"Can't write .*result\.tif[:.] .+"):
+            write_georeferenced(damaged, target, AFFINE, WKT)
+    assert [file.name for file in tmp_path.iterdir()] == ["damaged.tif"]
 
 
 def test_the_image_itself_is_never_replaced(marked_image, tmp_path):
     before = marked_image.read_bytes()
     (tmp_path / "folder").mkdir()
     for target in marked_image, tmp_path / "folder" / ".." / marked_image.name:
-        with pytest.raises(RuntimeError, match="This is the image itself"):
+        with pytest.raises(RuntimeError, match="the image itself is never changed"):
             write_georeferenced(marked_image, target, AFFINE, WKT)
     assert marked_image.read_bytes() == before
 
