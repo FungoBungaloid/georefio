@@ -2,9 +2,9 @@
 name=Magic Georeferencer
 description=Georeferences scanned maps and aerial photos automatically, by matching them with online maps
 about=Load a scanned map, a plan or an aerial photo, move the map to roughly the same place, and press a button: a neural network finds corresponding points in both, and the plugin writes a georeferenced copy of the image. It copes with old maps, other map styles, rotated scans and photos matched with maps.
-    .
+
     Many images can be georeferenced in one go, with positions from a table, a GPS track, the images themselves or, if you want, a vision model. There are also algorithms for the Processing toolbox.
-    .
+
     Images are matched on your computer. Before the first use, the plugin offers to download what it needs for this (about 90 MB): ONNX Runtime from pypi.org and the MatchAnything model from huggingface.co. It doesn't install any Python packages into QGIS.
 version=2.0.0
 changelog=See https://github.com/FungoBungaloid/georefio/blob/main/CHANGELOG.md
