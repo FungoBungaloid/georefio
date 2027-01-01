@@ -57,9 +57,9 @@ zoom quickly even in large scans.
 The panel tells you what the result is based on, for example: *100% of the image matches OpenStreetMap. Average
 deviation: 23 m (3.2 pixels).*
 
-- **How much of the image matches** is the best sign of a good result. Above 65%, the plugin says *Done*. Otherwise, it
-  asks you to check: the result can still be right, but parts without matches may be off. Wide margins count as such
-  parts, too, and so does the table in a photo of a paper map.
+- **How much of the image matches** is the best sign of a good result. Above 70%, the plugin says *Done*, unless the
+  matches are vague. Otherwise, it asks you to check: the result can still be right, but parts without matches may be
+  off. Wide margins count as such parts, too, and so does the table in a photo of a paper map.
 - **The average deviation** is how far image and map typically are apart now. For old maps, this also shows how accurate
   the old survey was.
 
@@ -180,7 +180,7 @@ result = processing.run(
         "OUTPUT": "/maps/sheet 12_georef.tif",
     },
 )
-print(result["COVERAGE"])  # part of the image that matches; better check what is below 0.65
+print(result["COVERAGE"])  # part of the image that matches; better check what is below 0.7
 ```
 
 `EXTENT` is where to look: the image should roughly fill it. Instead, `POSITIONS` takes a [list](#where-the-images-are).

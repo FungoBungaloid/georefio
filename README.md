@@ -51,8 +51,8 @@ OpenStreetMap or imagery. This is how many ended up in the right place, with an 
 The typical error was 0.1% of the width, and 1% for Swiss maps from before 1930, which aren't more accurate themselves.
 
 The three failures were all with the same image, a map from 1870 that shows little more than a mountainside. The plugin
-said that it found nothing. It also did so with all 24 images when we placed them in another town. In ten cases, it
-asked to check a result that was right.
+said that it found nothing. It also did so with all 24 images when we placed them in another town. In 13 cases, it asked
+to check a result that was right.
 
 It doesn't work if there is nothing to recognize: in places that have changed completely, in forests and mountains
 without roads, for maps of whole countries, for sketches that aren't to scale, and for photos that show the horizon.

@@ -7,6 +7,7 @@ map, and shifted until both agree best, see ``correlation.py``:
    stands out somewhere.
 2. *Refine*: the image is laid over the map there, and its parts are shifted by a few cells each. If enough of them
    agree on one transformation, it belongs there. Then the same is done with a large picture, which is more precise.
+   If few parts of that agree, the search goes on, and the best place wins.
 """
 
 import os
@@ -42,6 +43,7 @@ ZOOMS, WIDE_ZOOMS = (  # of the map; the wide range is for images whose size is 
 SIZES = tuple(2 ** (step / 12) for step in (-0.5, 0.5, -1.5, 1.5))  # of the image on each of them
 CLEAR_PLACE = 7  # places that stand out this much are checked before searching on
 AGREEMENT = 8, 15, 3  # needed at each look at a place, at the last one, and with the large picture
+CERTAIN = 6  # agreement with the large picture that ends the search; a regular grid of streets can reach 4.5 elsewhere
 LOOKS = 8  # at most; two are usually enough
 NEARLY_ALL = 0.8  # of the parts
 TILT = 0.2  # by how much smaller things look at the top of a typical photo taken at an angle than in the middle
@@ -131,6 +133,19 @@ class Fit(NamedTuple):
     scene: Scene
 
 
+class Result(NamedTuple):
+    """Where the image belongs."""
+
+    points: Points  # from all over the image
+    reference: int  # index of the map they were found on
+    agreement: float
+
+    @property
+    def certain(self) -> bool:
+        """If not, there may be a better place."""
+        return self.agreement >= CERTAIN
+
+
 Render = Callable[[Window], np.ndarray]
 
 
@@ -156,18 +171,23 @@ class Aligner:
         self._done = 0.0
         self._pictures: dict[tuple, tuple] = {}  # what the network sees in the turned image
 
-    def align(self, view: View) -> tuple[Points, int]:
-        """Matching points from all over the image, and the index of the map they were found on."""
+    def align(self, view: View) -> Result:
+        """Find the place of the image."""
         if self.size.max() > NARROWEST * self.size.min():
             raise GeoreferencingError("The image is too narrow.")
+        results = []
         for place in self._search(view):
             result = self._refine(place.transform)
             if result:
-                return result
-        raise GeoreferencingError(
-            "The image and the map don't match. Do they show the same place, in roughly the "
-            "same size? If so, another reference map may work better."
-        )
+                results.append(result)
+                if result.certain:
+                    break
+        if not results:
+            raise GeoreferencingError(
+                "The image and the map don't match. Do they show the same place, in roughly the "
+                "same size? If so, another reference map may work better."
+            )
+        return max(results, key=lambda result: result.agreement)
 
     # --- search ---
 
@@ -257,8 +277,8 @@ class Aligner:
 
     # --- refine ---
 
-    def _refine(self, transform: Transform) -> Optional[tuple[Points, int]]:
-        """Matching points from all over the image, and the index of the map. Nothing if it doesn't belong there."""
+    def _refine(self, transform: Transform) -> Optional[Result]:
+        """Matching points from all over the image, unless it doesn't belong there."""
         each, last, final = AGREEMENT
         fit = self._look(transform)
         if fit.agreement >= each and fit.share < NEARLY_ALL:
@@ -273,7 +293,8 @@ class Aligner:
         scene = self._see(transform, size, [reference])
         points = self._shift_parts(scene, scene.maps[0])
         agreeing = self._agreeing(points, transform, scene.window)
-        return (agreeing, reference) if _agreement(agreeing, points) >= final else None
+        agreement = _agreement(agreeing, points)
+        return Result(agreeing, reference, agreement) if agreement >= final else None
 
     def _look(self, transform: Transform) -> Fit:
         """Look at a place as long as that helps: the better the image lies there, the more parts of it agree."""

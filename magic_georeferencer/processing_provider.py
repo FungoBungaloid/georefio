@@ -78,7 +78,7 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
 
     A list of positions is a table with the names of the images and the columns "lon" and "lat", or any vector layer.
 
-    Check the result if the matches cover less than 65% of the image."""
+    Check the result if the matches cover less than 70% of the image."""
 
     IMAGE, EXTENT, POSITIONS, WIDTH = "IMAGE", "EXTENT", "POSITIONS", "WIDTH"
     REFERENCE, LAYERS = "REFERENCE", "LAYERS"

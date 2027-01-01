@@ -57,6 +57,7 @@ class Match:
     points: Points  # in pixels and in coordinates of matching_crs()
     basemap: str
     transform_context: QgsCoordinateTransformContext
+    certain: bool  # if not, there may be a better place
 
     def write(
         self, target: Path, options: Options, progress: Callable[[float], None] = lambda fraction: None
@@ -133,11 +134,11 @@ class Solution:
     deviation: float  # typical distance between image and map after the transformation, in image pixels
     pixel_size: float  # metres on the ground, at the centre of the image
 
-    RELIABLE_COVERAGE = 0.65  # in tests, no wrong result got beyond 61%
+    RELIABLE_COVERAGE = 0.7  # in tests, no wrong result got beyond 66%
 
     @property
     def reliable(self) -> bool:
-        return self.coverage >= self.RELIABLE_COVERAGE
+        return self.match.certain and self.coverage >= self.RELIABLE_COVERAGE
 
     def describe(self) -> str:
         return (
@@ -197,14 +198,15 @@ def match_image(
         )
     names = " or ".join(basemap.name for basemap in visible)
     logger.info("Matching %s (%d x %d pixels) with %s: %s", image, *size, names, location)
-    points, index = Aligner(network, gray, [basemap.render for basemap in visible], progress).align(location.view)
-    basemap = visible[index]
+    result = Aligner(network, gray, [basemap.render for basemap in visible], progress).align(location.view)
+    basemap = visible[result.reference]
     return Match(
         image,
         size,
-        points._replace(pixels=points.pixels * size / gray.shape[::-1]),
+        result.points._replace(pixels=result.points.pixels * size / gray.shape[::-1]),
         basemap.name,
         basemap.transform_context,
+        result.certain,
     )
 
 

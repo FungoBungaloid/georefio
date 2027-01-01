@@ -28,7 +28,7 @@ def match(plan):
     pixels = random.uniform((0, 0), (1000, 700), (500, 2))
     coordinates = town.true_position(pixels, 100) + random.normal(0, 4, pixels.shape)
     points = Points(pixels, coordinates, np.ones(len(pixels)))
-    return Match(plan, np.array([1000, 700]), points, "Town", QgsCoordinateTransformContext())
+    return Match(plan, np.array([1000, 700]), points, "Town", QgsCoordinateTransformContext(), certain=True)
 
 
 @pytest.mark.parametrize("crs", ["EPSG:32632", "EPSG:4326"])
@@ -79,6 +79,11 @@ def test_matches_in_only_a_part_of_the_image(match):
     solution = match.solve(matching_crs())
     assert solution.coverage == pytest.approx(0.4, abs=0.05)
     assert not solution.reliable
+
+
+def test_if_there_may_be_a_better_place(match):
+    match.certain = False
+    assert not match.solve(matching_crs()).reliable
 
 
 def test_coordinate_system_of_another_place(match):

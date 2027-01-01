@@ -104,7 +104,7 @@ def known_answer(monkeypatch):
         size = np.array(image_size(image))
         pixels = np.random.default_rng(0).uniform((0, 0), size, (400, 2))
         points = Points(pixels, town.true_position(pixels, 100), np.ones(len(pixels)))
-        return Match(image, size, points, basemaps[0].name, basemaps[0].transform_context)
+        return Match(image, size, points, basemaps[0].name, basemaps[0].transform_context, certain=True)
 
     for module in batch, panel, processing_provider:
         monkeypatch.setattr(module, "match_image", match_image)

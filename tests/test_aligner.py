@@ -79,7 +79,7 @@ def align(
     """Align the image, and return the worst error at its corners in units of two metres, and which map was used."""
     subject = Aligner(Waves(), np.zeros((64, 64), np.uint8), renders, progress)
     subject.image, subject.size = Image(truth, size), size
-    points, reference = subject.align(view)
+    points, reference, _ = subject.align(view)
     transform = TRANSFORMS[best_kind(points.pixels, points.coordinates, size)](points.pixels, points.coordinates)
     return transform.residuals(corners, truth(corners)).max() / 2, reference
 
@@ -136,14 +136,20 @@ def test_picks_the_map_that_shows_more():
     assert align(placed(), renders=(half, ground))[1] == 1
 
 
-def test_similar_things_in_another_place():
-    """Where the image is expected, one of the maps shows what is in its middle, but something else around it."""
-    truth = placed(0, 1, centre=(800, 500))
+@pytest.mark.parametrize(("share", "certain"), [(0.25, aligner.CERTAIN), (0.7, 15)])
+def test_similar_things_in_another_place(share, certain, monkeypatch):
+    """Where the image is expected, one of the maps shows a part of it, but something else around that.
+
+    If the part is small, the image doesn't belong there. If it is large, there may still be a better place.
+    """
+    monkeypatch.setattr(aligner, "CERTAIN", certain)
+    monkeypatch.setattr(aligner, "ROTATIONS", ((0,), (180,)))  # saves time
+    truth = placed(180, 1, centre=(800, 500))
 
     def similar(window):
         places = ground(window)
         pixels = np.column_stack([places.real.ravel(), -places.imag.ravel()]) / 2 + SIZE / 2
-        middle = np.abs(pixels / SIZE - 0.5).max(axis=1) < 0.25
+        middle = np.abs(pixels / SIZE - 0.5).max(axis=1) < np.sqrt(share) / 2
         pixels[~middle] += FAR_AWAY
         return (truth(pixels) @ [1, 1j]).reshape(places.shape)
 

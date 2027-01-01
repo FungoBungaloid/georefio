@@ -349,7 +349,9 @@ def attempt(network, case: Case) -> Result:
         return Result("not found", str(error), time.time() - started)
     seconds = time.time() - started
     error = np.sqrt(((solution.transform(case.pixels) - case.truth) ** 2).sum(axis=1).mean()) / case.width
-    verdict = "correct" if error < CORRECT else "WRONG" if solution.reliable else "wrong, flagged"
+    verdict = "correct" if error < CORRECT else "WRONG"
+    if not solution.reliable:
+        verdict = verdict.lower() + ", flagged"
     basis = f"{solution.coverage:4.0%} covered, {solution.transform.kind}, {solution.match.basemap}"
     return Result(verdict, f"error {error:6.2%}, {basis}", seconds)
 
@@ -379,14 +381,14 @@ def main(words: list[str]) -> None:
             if all(word.lower() in label.lower() for word in words):
                 result = attempt(network, make(title))
                 results[title + ", sheets" * ("sheet" in group)].append(result)
-                print(f"{label:52}{result.verdict:16}{result.details:70}{result.seconds:4.0f} s", flush=True)
+                print(f"{label:52}{result.verdict:18}{result.details:70}{result.seconds:4.0f} s", flush=True)
 
-    verdicts = ("correct", "wrong, flagged", "WRONG", "not found")
-    print("\n" + " " * 24 + "".join(f"{verdict:>16}" for verdict in (*verdicts, "seconds")))
+    verdicts = ("correct", "correct, flagged", "wrong, flagged", "WRONG", "not found")
+    print("\n" + " " * 24 + "".join(f"{verdict:>18}" for verdict in (*verdicts, "seconds")))
     for title, group in results.items():
         counts = [sum(result.verdict == verdict for result in group) for verdict in verdicts]
         seconds = np.mean([result.seconds for result in group])
-        print(f"{title:24}" + "".join(f"{count:16}" for count in counts) + f"{seconds:16.0f}")
+        print(f"{title:24}" + "".join(f"{count:18}" for count in counts) + f"{seconds:18.0f}")
 
 
 if __name__ == "__main__":
