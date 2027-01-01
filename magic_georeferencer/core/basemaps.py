@@ -69,7 +69,7 @@ def automatic_sources() -> list[TileSource]:
 
 
 def matching_crs() -> QgsCoordinateReferenceSystem:
-    """Web Mercator: online maps come in it, and it doesn't distort shapes."""
+    """Web Mercator: online maps come in it, and it hardly distorts shapes."""
     return QgsCoordinateReferenceSystem("EPSG:3857")
 
 
@@ -112,7 +112,8 @@ class Basemap:
     def is_empty(self, view: View) -> bool:
         """Whether there is nothing to see where the search will start."""
         x, y = view.width * MARGIN / 2, view.height * MARGIN / 2
-        pixels = self.render(Window.covering(view.x - x, view.y - y, view.x + x, view.y + y, SEARCH_SIZE))
+        pixel_size = np.sqrt(view.width * view.height) / SEARCH_SIZE
+        pixels = self.render(Window.covering(view.x - x, view.y - y, view.x + x, view.y + y, pixel_size))
         if np.ptp(pixels[..., :3], axis=(0, 1)).max() > 8:
             return False
         logger.warning("%s is empty here. Does it cover this place, and can its server be reached?", self.name)

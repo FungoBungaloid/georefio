@@ -54,7 +54,7 @@ def add_matches(solution: Solution) -> QgsMapLayer:
     layer.setCustomProperty("skipMemoryLayersCheck", 1)  # or QGIS warns of losing it when it is closed
     layer.setCrs(solution.crs)
     features = []
-    for x, y in solution.coordinates.tolist():
+    for x, y in solution.control_points()[1].tolist():
         feature = QgsFeature()
         feature.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(x, y)))
         features.append(feature)

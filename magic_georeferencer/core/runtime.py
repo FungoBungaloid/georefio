@@ -27,8 +27,8 @@ from typing import Callable, NamedTuple, Optional
 from qgis.core import QgsApplication
 from qgis.PyQt.QtCore import QUrl
 
-from ..matchanything.network import GRAPH_DIR, GRAPHS, Network
 from .errors import GeoreferencingError
+from .network import GRAPH, Network
 from .web import fetch
 
 logger = logging.getLogger(__name__)
@@ -124,8 +124,7 @@ def _load(use_gpu: bool) -> Network:
             "The matching model has not been downloaded yet. The panel of the plugin offers to do so, "
             "and so does the algorithm “Download the matching model” in the Processing toolbox."
         )
-    for name in GRAPHS:  # ONNX Runtime wants them in the same folder as the weights
-        shutil.copyfile(GRAPH_DIR / name, _model_dir() / name)
+    shutil.copyfile(GRAPH, _model_dir() / GRAPH.name)  # ONNX Runtime wants it in the same folder as the weights
     try:
         available = importlib.import_module("onnxruntime").get_available_providers()
         for provider in GPU_PROVIDERS if use_gpu else ():

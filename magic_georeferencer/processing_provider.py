@@ -78,13 +78,13 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
 
     A list of positions is a table with the names of the images and the columns "lon" and "lat", or any vector layer.
 
-    Check the result if the matches cover less than 60% of the image."""
+    Check the result if the matches cover less than half of the image."""
 
     IMAGE, EXTENT, POSITIONS, WIDTH = "IMAGE", "EXTENT", "POSITIONS", "WIDTH"
     REFERENCE, LAYERS = "REFERENCE", "LAYERS"
     CRS, TRANSFORMATION, RESAMPLING, COMPRESSION = "CRS", "TRANSFORMATION", "RESAMPLING", "COMPRESSION"
     OUTPUT, POINTS = "OUTPUT", "POINTS"
-    MATCHES, COVERAGE, DEVIATION = "MATCHES", "COVERAGE", "DEVIATION"
+    COVERAGE, DEVIATION = "COVERAGE", "DEVIATION"
 
     def name(self) -> str:
         return "georeference"
@@ -132,7 +132,6 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
             ),
         ):
             self.addParameter(parameter)
-        self.addOutput(QgsProcessingOutputNumber(self.MATCHES, "Number of matches"))
         self.addOutput(QgsProcessingOutputNumber(self.COVERAGE, "Part of the image with matches (0-1)"))
         self.addOutput(QgsProcessingOutputNumber(self.DEVIATION, "Average deviation from the reference map (metres)"))
 
@@ -191,7 +190,6 @@ file itself (existing georeferencing or the GPS position of a photo). The image 
             return {
                 self.OUTPUT: target,
                 self.POINTS: points,
-                self.MATCHES: len(solution.coordinates),
                 self.COVERAGE: solution.coverage,
                 self.DEVIATION: solution.deviation * solution.pixel_size,
             }

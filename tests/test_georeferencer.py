@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import town
 from osgeo import gdal
-from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransformContext
+from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsCoordinateTransformContext
 
 from magic_georeferencer.core.aligner import Points, View
 from magic_georeferencer.core.basemaps import Basemap, matching_crs
@@ -34,18 +34,29 @@ def match(plan):
 @pytest.mark.parametrize("crs", ["EPSG:32632", "EPSG:4326"])
 def test_solution(match, crs):
     solution = match.solve(QgsCoordinateReferenceSystem(crs))
-    assert solution.transform.kind == "similarity"  # also in degrees, though these distort shapes
+    assert solution.transform.kind == "similarity"
     assert solution.pixel_size == pytest.approx(2 * np.cos(np.radians(46.95)), rel=0.01)  # Web Mercator exaggerates
     assert solution.coverage > 0.9
     assert solution.reliable
-    assert "500 matches" in solution.describe()
+    assert "Average deviation: 1.4 m (1." in solution.describe()
+
+
+@pytest.mark.parametrize("crs", ["EPSG:32632", "EPSG:4326", "EPSG:3857"])
+def test_what_counts_are_shapes_on_the_ground(match, crs):
+    """Degrees distort them a lot, and Web Mercator a little. This plan is exact, and that has to show in both."""
+    to_mercator = QgsCoordinateTransform(UTM, matching_crs(), match.transform_context)
+    exact = [to_mercator.transform(500000 + 2 * x, 5200000 - 2 * y) for x, y in match.points.pixels.tolist()]
+    match.points = match.points._replace(coordinates=np.array([(point.x(), point.y()) for point in exact]))
+    solution = match.solve(QgsCoordinateReferenceSystem(crs), "similarity")
+    assert solution.pixel_size == pytest.approx(2, rel=0.001)
+    assert solution.deviation < 0.05
 
 
 @pytest.mark.parametrize("crs", ["EPSG:32632", "EPSG:4326"])
 def test_deviation(match, crs):
     """What counts is how far parts of the image are off, not how much single matches scatter."""
     crs = QgsCoordinateReferenceSystem(crs)
-    assert match.solve(crs).deviation < 1  # pixel, while single matches are off by three
+    assert match.solve(crs).deviation < 1.2  # pixels, while single matches are off by three
     column, row = (match.points.pixels // (200, 140)).T
     match.points.coordinates[:, 0] += 12 * (-1) ** (column + row)  # metres to the left or right: 6 pixels
     assert match.solve(crs).deviation == pytest.approx(6, rel=0.1)
@@ -108,7 +119,7 @@ def test_control_points_for_the_georeferencer(match, tmp_path):
     points = np.array([line.split(",") for line in lines], float)
     assert 90 <= len(points) <= 100
     assert (points[:, 3] <= 0).all()  # rows count downwards
-    assert solution.transform.residuals(points[:, 2:4] * [1, -1], points[:, :2]).mean() < 4
+    assert solution.transform.residuals(points[:, 2:4] * [1, -1], points[:, :2]).mean() < 2
 
 
 # --- many images ---

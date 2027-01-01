@@ -41,8 +41,8 @@ The panel, the window for many images and the Processing algorithm all take the 
 
 1. **Where to look.** The user moves the map, or `core/locations.py` finds something: a `Location`.
 2. **Matching.** `match_image()` in `core/georeferencer.py` hands the image and the reference maps to an `Aligner`. It
-   compares them at several sizes and rotations, then ever more precisely. The result is a `Match`: hundreds of pairs of
-   points, each in the image and on the map.
+   shifts the image over the maps in many sizes and rotations until it fits somewhere, and then single parts of it. The
+   result is a `Match`: hundreds of pairs of points, each in the image and on the map.
 3. **Writing.** `Match.write()` fits a transformation to these points, estimates how far to trust it, and has GDAL warp
    the image. This is quick, and can be repeated with other options.
 
@@ -50,13 +50,13 @@ The panel, the window for many images and the Processing algorithm all take the 
 | -- | -- |
 | `plugin.py`, `processing_provider.py` | The connection to QGIS: menus, toolbar, log, Processing toolbox |
 | `core/georeferencer.py` | One image from start to finish. The best place to start reading |
-| `core/aligner.py` | The search for the place of an image |
+| `core/aligner.py`, `core/correlation.py` | The search for the place of an image, and the shifting it is based on |
 | `core/robust.py`, `core/transforms.py`, `core/imaging.py` | Telling good matches from bad ones, transformations, resampling |
 | `core/basemaps.py`, `config/tile_sources.json` | Drawing reference maps. The first map and the first imagery in the file are the "best online map" |
 | `core/raster.py` | Reading and writing images |
 | `core/locations.py`, `core/vision.py` | Rough positions from tables, GPS tracks, image files and vision models |
 | `core/batch.py` | Many images, and the report about them |
-| `core/runtime.py`, `matchanything/` | Downloading, loading and running the network |
+| `core/runtime.py`, `core/network.py` | Downloading, loading and running the network |
 | `core/web.py` | Requests to servers |
 | `ui/` | The panel, the window for many images, and what they have in common |
 
@@ -64,11 +64,19 @@ The aligner and what it is based on know nothing of QGIS, only of NumPy arrays.
 
 ## Why it is like this
 
-**An own version of the network.** The usual way to run it, Hugging Face Transformers, takes gigabytes of PyTorch. It
+**Only the first stage of the network.** MatchAnything is made for pairing single points of two pictures. But these are
+often ambiguous: in a regular grid of roads, all crossings look the same, and on old maps, hardly any point is certain.
+So the plugin only lets the network describe what each spot looks like, and shifts the whole image over the map until
+hundreds of spots fit at once. This finds most of the images that the complete network missed, and is simpler.
+
+**An own version of it.** The usual way to run the network, Hugging Face Transformers, takes gigabytes of PyTorch. It
 also returns wrong matches (checked up to version 5.27): it pairs the points of one image with the wrong ones of the
-other, unless both show almost exactly the same area. The three small `.onnx` files describe the network as its authors
-published it. They contain no weights, but refer to places in the authors' file, which the plugin downloads.
-`tools/build_graphs.py` creates them.
+other, unless both show almost exactly the same area. The small file `core/network.onnx` describes the network as its
+authors published it. It contains no weights, but refers to places in the authors' file, which the plugin downloads.
+`tools/build_graph.py` creates it.
+
+**ONNX Runtime instead of NumPy.** What is left of the network could be written in 100 lines of NumPy. But it would take
+twice as long, and 15 times as long with the NumPy of Ubuntu's own packages, which has no fast library for matrices.
 
 **No Python packages.** Installing packages into the Python of QGIS can break QGIS and other plugins. So the plugin gets
 along with what comes with QGIS (NumPy, GDAL), and with ONNX Runtime, which it unpacks into a folder of its own. Please
@@ -77,16 +85,12 @@ don't add dependencies.
 **An old ONNX Runtime on Windows.** From version 1.21 on, it needs a newer C++ runtime than many versions of QGIS bring
 along, and QGIS crashes as soon as it is imported.
 
-**Everything is matched in Web Mercator**, whatever the project uses. Online maps come in it, and it doesn't distort
+**Everything is matched in Web Mercator**, whatever the project uses. Online maps come in it, and it hardly distorts
 shapes. The final transformation is fitted in the coordinate system of the result.
 
 **Reference maps are drawn four times too large**, and scaled down. QGIS displaces raster layers by up to one pixel, and
 the plugin is more precise than that. The resolution (DPI) is only three times as high, because QGIS picks the tiles of
 online maps by it. Otherwise it often takes coarse ones and enlarges them, and many images aren't found on such maps.
-
-**The network sees pictures of several sizes.** Which one is best can't be foreseen. A map sheet from 1893 and today's
-aerial imagery had 312 correct matches in pictures of 704 pixels, but only 10 with 832, the size at which the network
-was trained. With other images, it is the other way round. So both are tried, and searching uses even larger ones.
 
 **GDAL gets a grid of control points** instead of the matches, because it can't be handed a transformation. It
 reproduces ours from them.
@@ -124,5 +128,5 @@ better for images that you haven't looked at. The README shows the results of ve
    file and this section of the changelog.
 3. For the plugin manager of QGIS, upload the ZIP file to [plugins.qgis.org](https://plugins.qgis.org). This needs an
    OSGeo account, and an e-mail address in `metadata.txt` at which you can be reached. New plugins are reviewed first.
-   If someone asks about the binary `.onnx` files: they only describe the network and contain no code.
-   `tools/build_graphs.py` shows how they were made.
+   If someone asks about the binary file `network.onnx`: it only describes the network and contains no code.
+   `tools/build_graph.py` shows how it was made.

@@ -1,8 +1,8 @@
 # Magic Georeferencer
 
 A plugin for [QGIS](https://qgis.org) that georeferences scanned maps, plans and aerial photos by itself. You show it
-roughly where an image belongs. A neural network then finds hundreds of points that the image has in common with an
-online map, and you get a georeferenced copy, without clicking a single control point.
+roughly where an image belongs. With the help of a neural network, it then finds the exact place on an online map, and
+you get a georeferenced copy, without clicking a single control point.
 
 | Move the map beneath the image … | … and press *Georeference* |
 | -- | -- |

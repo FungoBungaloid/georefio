@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from magic_georeferencer.core.imaging import BACKGROUND, Pyramid, to_gray
-from magic_georeferencer.core.robust import best_kind, block_weights, find_similarity, fit_robust, held_out_error
+from magic_georeferencer.core.robust import best_kind, block_weights, fit_robust, held_out_error
 from magic_georeferencer.core.transforms import TRANSFORMS, Similarity
 
 SIZE = np.array([4000, 3000])
@@ -80,20 +80,19 @@ def test_perspective_shows_even_if_matches_are_few(pixels):
     assert best_kind(in_the_middle, tilted(in_the_middle), SIZE) == "projective"
 
 
+def test_errors_of_neighbours_are_not_mistaken_for_a_shape():
+    """Matches are the centres of parts that overlap, so neighbours are wrong in the same way. The spline would seem
+    to fit best here if they were predicted from each other."""
+    y, x = np.mgrid[:45, :60]
+    grid = np.column_stack([x.ravel() + 0.5, y.ravel() + 0.5]) * SIZE / (60, 45)
+    noise = np.random.default_rng(0).normal(0, 5, (2, 50, 65))
+    errors = np.lib.stride_tricks.sliding_window_view(noise, (6, 6), axis=(1, 2)).sum(axis=(-1, -2))
+    assert best_kind(grid, on_map(grid) + errors.reshape(2, -1).T, SIZE) == "similarity"
+
+
 def test_held_out_error_is_the_noise_if_the_shape_is_right(pixels):
     noisy = on_map(pixels) + np.random.default_rng(1).normal(0, 5, pixels.shape)
     assert held_out_error("similarity", pixels, noisy, SIZE) == pytest.approx(5 * np.sqrt(2), rel=0.1)
-
-
-def test_similarity_is_found_among_many_wrong_matches(pixels):
-    coordinates = on_map(pixels)
-    wrong = np.random.default_rng(1).random(len(pixels)) < 0.8
-    coordinates[wrong] = np.random.default_rng(2).permutation(coordinates[wrong])
-    weights = block_weights(pixels, SIZE)
-    transform, support = find_similarity(pixels, coordinates, 20, weights, (1, 4))
-    assert transform.residuals(CORNERS, on_map(CORNERS)).max() < 5
-    assert support == pytest.approx(weights[~wrong].sum(), rel=0.2)
-    assert find_similarity(pixels, coordinates, 20, weights, (10, 40))[1] < 5  # not at that scale
 
 
 def test_robust_fit_drops_outliers(pixels):
@@ -114,10 +113,11 @@ def test_block_weights_count_blocks_rather_than_points():
 def test_resampling():
     picture = np.kron(np.random.default_rng(0).integers(0, 255, (40, 50), np.uint8), np.ones((8, 8), np.uint8))
     pyramid = Pyramid(picture)
-    assert (pyramid.sample(np.eye(2, 3), 400, 320) == picture).all()
-    turned = pyramid.sample(np.array([[0, 1, 0], [-1, 0, 320]]), 320, 400)  # clockwise
-    assert (turned == np.rot90(picture, -1)).all()
-    smaller = pyramid.sample(np.array([[8, 0, 0], [0, 8, 0]]), 60, 40)
+    x, y = np.meshgrid(np.arange(400) + 0.5, np.arange(320) + 0.5)
+    positions = np.stack([x, y], axis=-1)
+    assert (pyramid.sample(positions) == picture).all()
+    assert (pyramid.sample(np.rot90(positions)) == np.rot90(picture)).all()
+    smaller = pyramid.sample(8 * np.pad(positions[:40, :50], ((0, 0), (0, 10), (0, 0)), constant_values=99))
     assert np.abs(smaller[:, :50].astype(int) - picture[::8, ::8]).max() <= 1
     assert (smaller[:, 50:] == BACKGROUND).all()
 

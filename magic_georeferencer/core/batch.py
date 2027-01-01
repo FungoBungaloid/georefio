@@ -8,11 +8,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, NamedTuple, Optional
 
-from ..matchanything.network import Network
 from .basemaps import Basemap
 from .errors import GeoreferencingError, explain
 from .georeferencer import Options, Solution, match_image
 from .locations import Location
+from .network import Network
 from .raster import check_target
 
 logger = logging.getLogger(__name__)
@@ -123,7 +123,6 @@ def _add_to_report(file: Path, outcome: Outcome) -> None:
         "position from": outcome.location.source if outcome.location else "",
         "result": outcome.target if solution else "",
         "matched with": solution.match.basemap if solution else "",
-        "matches": len(solution.coordinates) if solution else "",
         "covered part of the image": f"{solution.coverage:.2f}" if solution else "",
         "deviation in pixels": f"{solution.deviation:.2f}" if solution else "",
         "deviation in metres": f"{solution.deviation * solution.pixel_size:.2f}" if solution else "",

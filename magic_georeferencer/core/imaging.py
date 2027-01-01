@@ -23,19 +23,19 @@ class Pyramid:
             h, w = level.shape[0] // 2 * 2, level.shape[1] // 2 * 2
             self._levels.append(level[:h, :w].reshape(h // 2, 2, w // 2, 2).mean(axis=(1, 3)))
 
-    def sample(self, matrix: np.ndarray, width: int, height: int) -> np.ndarray:
-        """Render `width` x `height` pixels; `matrix` [2, 3] maps output to image coordinates.
-
-        Coordinates count from the outer corner of the top left pixel.
-        """
-        scale = np.sqrt(abs(np.linalg.det(matrix[:, :2])))
-        index = int(np.clip(np.round(np.log2(max(scale, 1e-9))), 0, len(self._levels) - 1))
-        level, shrink = self._levels[index], 2.0**index
-        columns, rows = np.arange(width) + 0.5, np.arange(height)[:, None] + 0.5
-        x, y = ((matrix[axis, 0] * columns + matrix[axis, 1] * rows + matrix[axis, 2]) for axis in (0, 1))
+    def sample(self, positions: np.ndarray) -> np.ndarray:
+        """The image at these positions [height, width, 2], counted from the outer corner of its top left pixel."""
+        row, column = np.array(positions.shape[:2]) // 2
+        middle = positions[row, column]
+        spacing = np.sqrt(
+            abs(np.linalg.det([positions[row, column - 1] - middle, positions[row - 1, column] - middle]))
+        )
+        index = int(np.clip(np.round(np.log2(max(spacing, 1e-9))), 0, len(self._levels) - 1))
+        x, y = np.moveaxis(positions, -1, 0)
         inside = (x >= 0) & (x < self.width) & (y >= 0) & (y < self.height)
-        output = np.full((height, width), BACKGROUND, np.uint8)
-        output[inside] = _bilinear(level, x[inside] / shrink - 0.5, y[inside] / shrink - 0.5) + 0.5
+        output = np.full(inside.shape, BACKGROUND, np.uint8)
+        x, y = x[inside] / 2**index - 0.5, y[inside] / 2**index - 0.5
+        output[inside] = _bilinear(self._levels[index], x, y) + 0.5
         return output
 
 

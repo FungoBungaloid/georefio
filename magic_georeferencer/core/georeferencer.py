@@ -24,12 +24,12 @@ from qgis.core import (
     QgsPointXY,
 )
 
-from ..matchanything.network import Network
 from .aligner import Aligner, Points
 from .basemaps import Basemap, matching_crs
 from .errors import GeoreferencingError
 from .imaging import BACKGROUND, to_gray
 from .locations import Location
+from .network import Network
 from .raster import image_size, read_image, write_georeferenced
 from .robust import BLOCKS, best_kind, block_weights, deviation
 from .transforms import TRANSFORMS, Projective, Transform
@@ -73,38 +73,31 @@ class Match:
     def solve(self, crs: QgsCoordinateReferenceSystem, kind: str = "auto") -> "Solution":
         """Fit a transformation: "auto" stands for the most suitable one."""
         pixels, coordinates = self.points.pixels, self._coordinates_in(crs)
-        # A degree of longitude is shorter than one of latitude. Shapes are only right if it counts less.
-        weights = np.array([np.cos(np.radians(coordinates[:, 1].mean())) if crs.isGeographic() else 1, 1])
-        weighted = coordinates * weights
+        # Shapes are only right in metres on the ground. A degree of longitude is shorter than one of latitude, and
+        # Web Mercator, too, stretches one direction slightly.
+        metres = self._metres_per_unit(crs, coordinates)
+        on_ground = coordinates * metres
         if kind == "auto":
-            kind = best_kind(pixels, weighted, self.size)
-        distance = deviation(kind, pixels, weighted, self.size)
+            kind = best_kind(pixels, on_ground, self.size)
+        distance = deviation(kind, pixels, on_ground, self.size)
         if np.isinf(distance):
             raise GeoreferencingError("There are too few matches for this transformation. Please choose another one.")
-        transform = TRANSFORMS[kind](pixels, weighted).scaled(1 / weights)
+        transform = TRANSFORMS[kind](pixels, on_ground)
         if isinstance(transform, Projective) and transform.reaches_horizon(self.size):
             raise GeoreferencingError(
                 "The image seems to be a photo that shows the horizon, or nearly so. Please crop it, or choose "
                 "another transformation."
             )
-        # The distance on the map between neighbouring pixels, at the centre of the image.
         centre, right, down = transform(self.size / 2 + [[0, 0], [1, 0], [0, 1]])
-        units_per_pixel = np.sqrt(np.prod(np.linalg.norm(([right, down] - centre) * weights, axis=1)))
-        ruler = QgsDistanceArea()
-        ruler.setSourceCrs(crs, self.transform_context)
-        ruler.setEllipsoid(crs.ellipsoidAcronym())
-        metres_per_pixel = np.sqrt(
-            ruler.measureLine(QgsPointXY(*centre), QgsPointXY(*right))
-            * ruler.measureLine(QgsPointXY(*centre), QgsPointXY(*down))
-        )
+        pixel_size = np.sqrt(np.prod(np.linalg.norm([right, down] - centre, axis=1)))
         return Solution(
             self,
             crs,
             coordinates,
-            transform,
+            transform.scaled(1 / metres),
             coverage=float(block_weights(pixels, self.size).sum() / BLOCKS**2),
-            deviation=float(distance / units_per_pixel),
-            pixel_size=float(metres_per_pixel),
+            deviation=float(distance / pixel_size),
+            pixel_size=float(pixel_size),
         )
 
     def _coordinates_in(self, crs: QgsCoordinateReferenceSystem) -> np.ndarray:
@@ -118,6 +111,15 @@ class Match:
             raise GeoreferencingError(f"The coordinate system {crs.userFriendlyIdentifier()} doesn't cover this place.")
         return coordinates
 
+    def _metres_per_unit(self, crs: QgsCoordinateReferenceSystem, coordinates: np.ndarray) -> np.ndarray:
+        """How long a unit along x and along y is on the ground, in the middle of these coordinates."""
+        ruler = QgsDistanceArea()
+        ruler.setSourceCrs(crs, self.transform_context)
+        ruler.setEllipsoid(crs.ellipsoidAcronym())
+        centre, step = coordinates.mean(axis=0), np.ptp(coordinates, axis=0) / 100
+        ends = [(QgsPointXY(*(centre - half)), QgsPointXY(*(centre + half))) for half in np.diag(step / 2)]
+        return np.array([ruler.measureLine(start, end) for start, end in ends]) / step
+
 
 @dataclass
 class Solution:
@@ -129,10 +131,9 @@ class Solution:
     transform: Transform
     coverage: float  # part of the image (0-1) with matches that agree with the transformation
     deviation: float  # typical distance between image and map after the transformation, in image pixels
-    pixel_size: float  # metres on the ground
+    pixel_size: float  # metres on the ground, at the centre of the image
 
-    # In tests with 67 maps and photos, no wrong result got beyond 0.49.
-    RELIABLE_COVERAGE = 0.6
+    RELIABLE_COVERAGE = 0.5
 
     @property
     def reliable(self) -> bool:
@@ -141,8 +142,7 @@ class Solution:
     def describe(self) -> str:
         return (
             f"{self.coverage:.0%} of the image matches {self.match.basemap}. Average deviation: "
-            f"{_metres(self.deviation * self.pixel_size)} ({self.deviation:.1f} pixels), "
-            f"{len(self.coordinates)} matches. "
+            f"{_metres(self.deviation * self.pixel_size)} ({self.deviation:.1f} pixels). "
             f"Transformation: {self.transform.label}."
         )
 
@@ -152,22 +152,24 @@ class Solution:
             QgsPointXY(x, y) for x, y in self.transform(self.match.size * [[0, 0], [1, 0], [1, 1], [0, 1]]).tolist()
         ]
 
-    def write_points(self, target: Path) -> None:
-        """Save control points that can be loaded, and corrected, in the Georeferencer of QGIS.
-
-        One point per block of the image is enough: of all matches, the best fitting ones.
-        """
+    def control_points(self) -> tuple[np.ndarray, np.ndarray]:
+        """The average of the matches in each block of the image, in pixels and in map coordinates."""
         pixels = self.match.points.pixels
-        residuals = self.transform.residuals(pixels, self.coordinates)
         block = np.floor(pixels / self.match.size * BLOCKS) @ [1, BLOCKS + 1]
-        order = np.lexsort([residuals, block])
-        best = order[np.unique(block[order], return_index=True)[1]]
+        groups = [block == number for number in np.unique(block)]
+        pixels, coordinates = (
+            np.array([points[group].mean(axis=0) for group in groups]) for points in (pixels, self.coordinates)
+        )
+        return pixels, coordinates
+
+    def write_points(self, target: Path) -> None:
+        """Save control points that can be loaded, and corrected, in the Georeferencer of QGIS."""
         wkt = self.crs.toWkt(QgsCoordinateReferenceSystem.WktVariant.WKT_PREFERRED)
         lines = [f"#CRS: {wkt}", "mapX,mapY,sourceX,sourceY,enable,dX,dY,residual"]
         # The Georeferencer sees the image as a layer below the x axis, hence the minus.
         lines += [
             f"{x!r},{y!r},{column!r},{-row!r},1,0,0,0"
-            for (x, y), (column, row) in zip(self.coordinates[best].tolist(), pixels[best].tolist())
+            for (column, row), (x, y) in zip(*(points.tolist() for points in self.control_points()))
         ]
         target.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

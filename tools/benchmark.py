@@ -92,7 +92,7 @@ class Place(NamedTuple):
     shift: tuple[float, float] = (0, 0)  # of the old map: by how many pixels it is too far to the left and too high
 
 
-# The settings of the aligner were chosen with these images ...
+# The aligner was developed with these images ...
 TUNING = {
     "Bern": Place(7.447, 46.948, 14, ("1870", "1900", "1930", "1960", "1990")),
     "Lucerne": Place(8.29, 47.045, 14, ("1870", "1900", "1930", "1960")),
@@ -108,9 +108,6 @@ TUNING = {
     "Savannah from above": Place(-81.08, 32.05, 16, ("photo",)),
     "Ames from above": Place(-93.60, 42.02, 15, ("photo",)),
     "Boulder from above": Place(-105.25, 40.01, 16, ("photo",)),
-}
-# ... and these show whether they suit others, too. That only works as long as nothing is adapted to them.
-CONTROL = {
     "Zurich": Place(8.54, 47.375, 14, ("1870", "1930")),
     "Fribourg": Place(7.155, 46.805, 14, ("1900", "1960")),
     "Chur": Place(9.53, 46.85, 14, ("1870", "1930")),
@@ -127,36 +124,64 @@ CONTROL = {
     "Madison from above": Place(-89.40, 43.05, 16, ("photo",)),
     "Flagstaff from above": Place(-111.65, 35.20, 16, ("photo",)),
 }
+# ... and these, drawn by lot, show whether it suits others, too. That only works as long as nothing is adapted to them.
+# If that has happened, please add them to the first group and draw new ones.
+CONTROL = {
+    "Sierre": Place(7.53, 46.29, 14, ("1870",)),
+    "Wetzikon": Place(8.80, 47.325, 14, ("1900",)),
+    "Bulle": Place(7.055, 46.62, 14, ("1930",)),
+    "Basel": Place(7.59, 47.555, 14, ("1960",)),
+    "Baden": Place(8.305, 47.475, 14, ("1960",)),
+    "Rapperswil": Place(8.82, 47.23, 14, ("1990",)),
+    "Tallahassee": Place(-84.28, 30.44, 14, ("topo",)),
+    "Carson City": Place(-119.765, 39.165, 14, ("topo",)),
+    "Nyon from above": Place(6.235, 46.385, 16, ("1946",)),
+    "Kreuzlingen from above": Place(9.175, 47.645, 16, ("1946",)),
+    "Augusta from above": Place(-69.78, 44.31, 16, ("photo",)),
+    "Trenton from above": Place(-74.76, 40.22, 16, ("photo",)),
+}
 PLACES = {**TUNING, **CONTROL}
 
 USGS = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Maps/HistoricalTopo/GeoTIFF"
 TUNING_SHEETS = (
+    "AZ/AZ_Yuma_315217_1940_62500",
     "CA/CA_San Jose_301582_1889_62500",
+    "CO/CO_Golden_400966_1957_24000",
+    "CT/CT_Hartford_331054_1892_62500",
+    "IL/IL_Elgin_468436_1925_62500",
     "KS/KS_Lawrence East_511808_1950_24000",
+    "KY/KY_Ashland_708094_1953_24000",
+    "LA/LA_New Orleans_334860_1954_62500",
     "MA/MA_Boston_352499_1893_62500",
     "MA/MA_Concord_351621_1943_31680",
+    "MI/MI_Flint_278123_1920_62500",
     "MN/MN_Duluth_804593_1895_62500",
+    "MO/MO_Columbia_324814_1948_62500",
+    "MT/MT_Great Falls_472740_1951_62500",
     "NC/NC_Asheville_163616_1936_24000",
     "NM/NM_Santa Fe_192270_1952_24000",
     "NY/NY_Ithaca_130084_1893_62500",
     "OR/OR_Eugene_282480_1910_62500",
     "PA/PA_Lancaster_170144_1904_62500",
     "TN/TN_Chattanooga_148909_1940_24000",
-    "WA/WA_Spokane SW_243937_1950_24000",
-)
-CONTROL_SHEETS = (
-    "AZ/AZ_Yuma_315217_1940_62500",
-    "CO/CO_Golden_400966_1957_24000",
-    "CT/CT_Hartford_331054_1892_62500",
-    "IL/IL_Elgin_468436_1925_62500",
-    "KY/KY_Ashland_708094_1953_24000",
-    "LA/LA_New Orleans_334860_1954_62500",
-    "MI/MI_Flint_278123_1920_62500",
-    "MO/MO_Columbia_324814_1948_62500",
-    "MT/MT_Great Falls_472740_1951_62500",
     "VT/VT_Rutland_338145_1893_62500",
+    "WA/WA_Spokane SW_243937_1950_24000",
     "WI/WI_Appleton_801362_1955_62500",
     "WV/WV_Parkersburg_253767_1904_62500",
+)
+CONTROL_SHEETS = (
+    "GA/GA_Columbus_247401_1947_62500",
+    "IA/IA_Ames_174056_1912_62500",
+    "ID/ID_Pocatello_238883_1937_48000",
+    "IN/IN_Evansville_156912_1957_24000",
+    "MD/MD_Frederick_256324_1953_24000",
+    "ME/ME_Lewiston_807549_1908_62500",
+    "NH/NH_Manchester_330134_1953_62500",
+    "NJ/NJ_Paterson_254694_1955_24000",
+    "OH/OH_Akron_474303_1905_62500",
+    "TX/TX_El Paso_107851_1943_31680",
+    "UT/UT_Provo_251419_1949_62500",
+    "VA/VA_Richmond_188533_1895_62500",
 )
 
 
@@ -264,7 +289,9 @@ def cut_out(folder: Path, name: str, source: TileSource, title: str) -> Case:
     cos, sin = np.cos(np.radians(situation.rotation)), np.sin(np.radians(situation.rotation))
     linear = np.array([[cos, -sin], [sin, cos]])
     matrix = np.column_stack([linear, centre - linear @ (IMAGE / 2)])  # from the image to the area
-    picture = Pyramid(to_gray(read_image(picture_of(name, source), AREA))).sample(matrix, *IMAGE)
+    columns, rows = np.meshgrid(*(np.arange(side) + 0.5 for side in IMAGE))
+    pixels = np.stack([columns, rows], axis=-1) @ linear.T + matrix[:, 2]
+    picture = Pyramid(to_gray(read_image(picture_of(name, source), AREA))).sample(pixels)
     size, to_print = IMAGE, lambda pixels: pixels
     if situation.on_table:
         picture, size, to_print = photograph(picture), PHOTO, print_pixels

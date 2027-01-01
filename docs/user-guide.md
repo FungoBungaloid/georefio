@@ -32,8 +32,8 @@
 
 | Choice | Good for |
 | -- | -- |
-| Best online map | Most images. OpenStreetMap and Esri World Imagery are both tried, and the better match wins. |
-| One of the online maps | Saving time if you know what suits the image. |
+| Best online map | Most images. They are compared with OpenStreetMap and Esri World Imagery at the same time. |
+| One of the online maps | Saving time if you know which one suits the image. |
 | Visible layers of the map | What you see in the map window, for example the web map service of your local authority. |
 | A raster layer | An image that you have georeferenced already. Often the best choice for a very old map: a slightly younger one resembles it more than a modern map does. |
 
@@ -54,22 +54,22 @@ zoom quickly even in large scans.
 
 ![The georeferenced map with its matches](images/matches.jpg)
 
-The panel tells you what the result is based on, for example: *96% of the image matches OpenStreetMap. Average
-deviation: 28 m (3.9 pixels), 815 matches.*
+The panel tells you what the result is based on, for example: *100% of the image matches OpenStreetMap. Average
+deviation: 23 m (3.2 pixels).*
 
-- **How much of the image matches** is the best sign of a good result. Above 60%, the plugin says *Done*. Below, it asks
-  you to check: the result can still be right, but parts without matches may be off. Wide margins count as such parts,
-  too, and so does the table in a photo of a paper map.
-- **The average deviation** is how far image and map typically are apart now. Single matches are less precise, but there
-  are hundreds of them. For old maps, this also shows how accurate the old survey was.
+- **How much of the image matches** is the best sign of a good result. If it is at least half, the plugin says *Done*.
+  Otherwise, it asks you to check: the result can still be right, but parts without matches may be off. Wide margins
+  count as such parts, too, and so does the table in a photo of a paper map.
+- **The average deviation** is how far image and map typically are apart now. For old maps, this also shows how accurate
+  the old survey was.
 
 Then look for yourself: fade the result in and out with the *Opacity* slider, and see where the matches are with *Show
 matches*. If you aren't satisfied:
 
 - **Try another transformation** under *Options*. It is applied at once, without matching again.
 - ***Position again*** goes back one step, to try another place, size or reference map.
-- ***Save control points…*** writes a file that QGIS's own Georeferencer (*Layer > Georeferencer…*) loads when you open
-  the image there. You can move, delete and add points by hand.
+- ***Save control points…*** writes the matches to a file that QGIS's own Georeferencer (*Layer > Georeferencer…*) loads
+  when you open the image there. You can move, delete and add points by hand.
 
 ## Many images
 
@@ -180,7 +180,7 @@ result = processing.run(
         "OUTPUT": "/maps/sheet 12_georef.tif",
     },
 )
-print(result["COVERAGE"])  # part of the image that matches; better check what is below 0.6
+print(result["COVERAGE"])  # part of the image that matches; better check what is below 0.5
 ```
 
 `EXTENT` is where to look: the image should roughly fill it. Instead, `POSITIONS` takes a [list](#where-the-images-are).
@@ -211,8 +211,7 @@ qgis_process help magic_georeferencer:georeference
 **“The image and the map don't match.”**
 
 - Do they really show the same place? Look for a river, a railway line or a crossing that is in both.
-- Bring the image closer to its true place, size and direction. This matters most for maps with a regular grid of roads,
-  which looks the same everywhere.
+- Bring the image closer to its true place, size and direction.
 - Try another reference map: imagery for photos, OpenStreetMap for maps, and for very old maps one from their time.
 - Forests, mountains and fields without landmarks give the network little to go by, as do places that have changed
   completely. Then control points set by hand are the better way.

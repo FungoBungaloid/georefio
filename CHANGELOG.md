@@ -13,7 +13,7 @@ the image is almost in the right place already. Of 43 test images that we placed
 
 - Images can be off by a third of their width, up to twice too large or too small, and turned in any direction.
 - Photos that were taken at an angle are straightened, be it of paper maps or from the air.
-- The plugin tries OpenStreetMap as well as aerial imagery, and takes what matches better.
+- The plugin compares images with OpenStreetMap and aerial imagery at the same time.
 - Any layer can be the reference: the web map service of an authority, or a map that is georeferenced already.
 - You are told how much of the image matches, how far image and map are apart on average, and when to take a closer
   look. The settings for match quality are gone, because they are no longer needed.

@@ -49,24 +49,24 @@ def test_placement(layer, picture):
     """QGIS alone displaces raster layers by 0.3 pixels on average, and by up to one pixel. It also enlarges tiles."""
     basemap, pyramid = Basemap("World", [layer]), Pyramid(to_gray(picture))
     random = np.random.default_rng(0)
+    pixels = np.stack(np.meshgrid(np.arange(128) + 0.5, np.arange(96) + 0.5), axis=-1)
     steps, displacements = np.linspace(-1, 1, 17), []
     for _ in range(20):
         left, top, scale = *random.uniform(40, 120, 2), random.uniform(1.05, 1.95)
         window = Window(left * PIXEL - WORLD / 2, WORLD / 2 - top * PIXEL, scale * PIXEL, 128, 96)
         drawn = to_gray(basemap.render(window)).astype(float)
-        for right, down in (1, 0), (0, 1):
-            differences = []
-            for step in steps:
-                matrix = np.array([[scale, 0, left - right * step], [0, scale, top - down * step]])
-                differences.append(np.abs(pyramid.sample(matrix, 128, 96) - drawn).mean())
+        for direction in np.eye(2):
+            differences = [
+                np.abs(pyramid.sample(scale * pixels + (left, top) - step * direction) - drawn).mean() for step in steps
+            ]
             displacements.append(steps[np.argmin(differences)])
     assert np.abs(displacements).mean() < 0.2  # 0.15 on Macs, and less than 0.1 elsewhere
 
 
 def test_empty_map(layer):
     basemap = Basemap("World", [layer])
-    assert not basemap.is_empty(View(0, 0, 2 * WORLD, 2 * WORLD))
-    assert basemap.is_empty(View(2 * WORLD, 0, 2 * WORLD, 2 * WORLD))
+    assert not basemap.is_empty(View(0, 0, 0.8 * WORLD, 0.8 * WORLD))
+    assert basemap.is_empty(View(2 * WORLD, 0, 0.8 * WORLD, 0.8 * WORLD))
 
 
 def test_layers_are_deleted_along_with_the_map(layer):

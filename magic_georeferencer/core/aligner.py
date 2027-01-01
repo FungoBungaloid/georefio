@@ -1,37 +1,50 @@
 """Finding where on the map an image belongs (NumPy only, no QGIS).
 
-The network tolerates a lot, but not everything: about 30 degrees of rotation and a
-factor of about 1.5 in scale. So the work is split into three steps:
+The network describes what it sees in each cell of 8 x 8 pixels. The cells of the image are laid over those of the
+map, and shifted until both agree best, see ``correlation.py``:
 
-1. *Search*: match coarsely at several scales and rotations until one of them makes
-   sense, i.e. until matches from all over the image agree on one transformation.
-2. *Refine*: warp the image onto the map with that transformation and match again.
-   Both pictures now look alike, which is where the network is most precise. Of
-   several maps, the one that matches more of the image wins.
-3. *Detail*: repeat step 2 for parts of a large image, at a higher resolution.
+1. *Search*: small pictures of the whole image, turned and scaled in many ways, are shifted over the map until one
+   stands out somewhere.
+2. *Refine*: the image is laid over the map there, and its parts are shifted by a few cells each. If enough of them
+   agree on one transformation, it belongs there. Then the same is done with a large picture, which is more precise.
 """
 
-from collections.abc import Sequence
-from functools import partial
-from itertools import cycle
-from typing import Callable, NamedTuple, Optional
+import os
+from collections.abc import Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from typing import Callable, NamedTuple, Optional, Union
 
 import numpy as np
 
-from ..matchanything.network import CELL, STRIDE, Features, Network
+from .correlation import Maps, distinctive, shift_parts
 from .errors import GeoreferencingError
 from .imaging import Pyramid, to_gray
-from .robust import are_few, best_kind, block_weights, find_similarity, fit_robust, is_tilted
+from .network import CELL, Network
+from .robust import are_few, fit_robust, is_tilted
 from .transforms import TRANSFORMS, Transform
 
-# Pixels along the longer side of what the network sees
-SIZE = 832  # it was trained at this size, ...
-OTHER_SIZE = 704  # ... but some images match much better in slightly smaller pictures
-SEARCH_SIZE = 1024  # shows a larger area than the image, which would be too small to recognize otherwise
-MARGIN = 1.2  # when searching, look at an area this much larger than the expected one
-SCALES = (1.0, 0.7, 1.4, 2.0, 0.5)  # of the image, relative to the expected size ...
-WIDE_SCALES = (1.0, 0.5, 2.0, 0.25, 4.0)  # ... and if that is only a guess
-ROTATIONS = (90, -90, 180, 45, -45, 135, -135)  # degrees, other than the expected one; scans often lie on their side
+# Pictures of the image have the area of a square with this side, in pixels: when searching, when checking a place, and
+# in the end. Small images aren't enlarged that much then.
+SEARCH_SIZE, CHECK_SIZE, FINAL_SIZE, ENLARGED = 300, 448, 1500, 1.5
+LARGEST = 1600**2  # pixels that the network sees at once; it needs a gigabyte of memory for them
+MARGIN = 1.2  # the map shows an area that is larger than the expected one by this factor when searching
+# Searching goes through all these, in the order of how likely they are. Rotations come in three groups: nearly as
+# expected, nearly upright or upside down, and all others.
+ROTATIONS = (
+    (0, -7.5, 7.5, -15, 15),
+    tuple(turn + more for turn in (180, 90, -90) for more in (0, -7.5, 7.5, -15, 15)),
+    tuple(turn + more for turn in (0, 180, 90, -90) for more in (-37.5, -30, -22.5, 22.5, 30, 37.5, 45)),
+)
+ZOOMS, WIDE_ZOOMS = (  # of the map; the wide range is for images whose size is only a guess
+    tuple(2 ** (step / 3) for step in sorted(range(-steps, steps + 1), key=abs)) for steps in (3, 6)
+)
+SIZES = tuple(2 ** (step / 12) for step in (-0.5, 0.5, -1.5, 1.5))  # of the image on each of them
+CLEAR_PLACE = 7  # places that stand out this much are checked before searching on
+AGREEMENT = 8, 15, 3  # needed at the first look at a place, at the second one, and with the large picture
+REACH = 4  # cells by which parts of the image are shifted at most
+CLEAR_PART = 12  # those that stand out less don't count: in many places, they fit by chance
+TOLERANCE = 2  # cells by which they may differ from a common transformation
+EDGE = 2.5  # cells; closer to the edge of the image, the network also sees the background
 
 
 class Window(NamedTuple):
@@ -44,11 +57,10 @@ class Window(NamedTuple):
     height: int
 
     @classmethod
-    def covering(cls, x_min: float, y_min: float, x_max: float, y_max: float, long_side: int) -> "Window":
-        """The smallest window around a rectangle whose sides suit the network."""
-        pixel_size = max(x_max - x_min, y_max - y_min) / long_side
+    def covering(cls, x_min: float, y_min: float, x_max: float, y_max: float, pixel_size: float) -> "Window":
+        """The smallest window around a rectangle that consists of whole cells."""
         width, height = (
-            int(np.ceil(length / pixel_size / STRIDE - 1e-6)) * STRIDE for length in (x_max - x_min, y_max - y_min)
+            int(np.ceil(length / pixel_size / CELL - 1e-6)) * CELL for length in (x_max - x_min, y_max - y_min)
         )
         return cls(
             (x_min + x_max - width * pixel_size) / 2,
@@ -79,30 +91,31 @@ class View(NamedTuple):
 
 
 class Points(NamedTuple):
-    """Matched points: image pixels, map coordinates and the network's confidence."""
+    """Matched points: image pixels, map coordinates, and how clear each match is."""
 
     pixels: np.ndarray
     coordinates: np.ndarray
     score: np.ndarray
 
-    def where(self, mask: np.ndarray) -> "Points":
+    def where(self, mask: Union[np.ndarray, slice]) -> "Points":
         return Points(self.pixels[mask], self.coordinates[mask], self.score[mask])
 
 
-class Candidate(NamedTuple):
-    """A result of the search."""
+class Place(NamedTuple):
+    """Where the image may belong."""
 
-    support: float  # number of image blocks with matches that agree
+    clarity: float  # by how many standard deviations it stands out from all others
     transform: Transform
-    reference: int  # index of the map
 
 
-class Alignment(NamedTuple):
-    """A result of refining."""
+class Scene(NamedTuple):
+    """What the network sees in a part of the image and on the maps below it."""
 
-    support: float
-    points: Points
-    reference: int
+    picture: np.ndarray  # a description of each cell
+    inside: np.ndarray  # which cells show the image
+    positions: np.ndarray  # of their centres in the image
+    window: Window
+    maps: list[np.ndarray]
 
 
 Render = Callable[[Window], np.ndarray]
@@ -114,16 +127,6 @@ class Aligner:
     `renders` are functions that draw a window of a map as uint8 [height, width(, channels)].
     `progress(fraction, message)` is called often; raise an exception from it to stop.
     """
-
-    # Support is the number of image blocks, out of 100, with matches that agree. With real maps and photos,
-    # the right place had as little as 4 when searching, and wrong ones had up to 11. Refining tells them
-    # apart: few wrong places got beyond 20, and none beyond 39.
-    WEAK = 4.0  # search results with less support are ignored
-    STRONG = 9.0  # and those with this much are refined before trying anything else
-    ACCEPT = 7.0  # support needed after refining ...
-    AGREEMENT = 0.2  # ... also as a part of all blocks with matches, ...
-    CERTAIN = 40.0  # ... to do without other sizes and rotations, ...
-    GOOD = 80.0  # ... and to do without looking at the same place on other maps
 
     def __init__(
         self,
@@ -138,192 +141,155 @@ class Aligner:
         self.renders = renders
         self.progress = progress
         self._done = 0.0
-        self._features: dict[tuple, Features] = {}  # of pictures that several attempts share
+        self._pictures: dict[tuple, tuple] = {}  # what the network sees in the turned image
 
     def align(self, view: View) -> tuple[Points, int]:
         """Matching points from all over the image, and the index of the map they were found on."""
-        scales = WIDE_SCALES if view.centred else SCALES
-        rounds = [[(0, scale) for scale in scales]]
-        rounds += [[(rotation, scale) for rotation in ROTATIONS] for scale in scales[:3]]
-        best = None
-        for attempts in rounds:
-            best = self._search(view, attempts, best)
-            if best and best.support >= self.CERTAIN:
-                break
-        if best is None:
-            raise GeoreferencingError(
-                "The image and the map don't match. Do they show the same place, in roughly the "
-                "same size? If so, another reference map may work better."
-            )
-        return self._add_detail(best.points, best.reference), best.reference
+        for place in self._search(view):
+            result = self._refine(place.transform)
+            if result:
+                return result
+        raise GeoreferencingError(
+            "The image and the map don't match. Do they show the same place, in roughly the "
+            "same size? If so, another reference map may work better."
+        )
 
     # --- search ---
 
-    def _search(
-        self, view: View, attempts: list[tuple[float, float]], best: Optional[Alignment]
-    ) -> Optional[Alignment]:
-        """The best of `best` and the results for several rotations and scales, or the first certain one."""
-        candidates: list[Candidate] = []
-        self._features.clear()
-        for rotation, scale in attempts:
-            units = scale * min(view.width / self.image.width, view.height / self.image.height)  # per image pixel
-            for window in self._windows(view, rotation, units):
-                self._report(f"Searching (rotation {rotation}°, scale {scale:g})")
-                candidates += self._try(view.rotation + rotation, units, window)
-                if any(candidate.support >= self.STRONG for candidate in candidates):
-                    best = self._refine_best(candidates, best)
-                    if best and best.support >= self.CERTAIN:
-                        return best
-                    candidates = []
-        return self._refine_best(candidates, best)
+    def _search(self, view: View) -> Iterator[Place]:
+        """Places that stand out, as soon as they are found, and then the best others."""
+        places: list[Place] = []
+        tried: list[np.ndarray] = []
 
-    def _windows(self, view: View, rotation: float, units: float) -> list[Window]:
-        """Where to look for an image of a certain rotation and size.
+        def best(number: int, least: float) -> Iterator[Place]:
+            while places and number > 0 and places[0].clarity >= least:
+                place = places.pop(0)
+                if self._is_new(place, tried):
+                    yield place
+                    number -= 1
 
-        If it is much smaller than the area, it is hard to recognize in a picture of all of it. So there are several,
-        which overlap by more than half of the image. With other rotations than the expected one, this would take too
-        much time.
-        """
-        extent = _rotated_extent(self.size * units, view.rotation + rotation)
-        expected = _rotated_extent(np.array([view.width, view.height]), view.rotation)
-        area = (extent if view.centred else np.maximum(extent, expected)) * MARGIN
-        area = np.maximum(area, area.max() / 2)  # long strips can be off by more than their own width
-        counts = np.ceil(area / (1.75 * extent)).astype(int) if rotation == 0 else np.array([1, 1])
-        size = (area + (counts - 1) * 0.6 * extent) / counts
-        corners = [(view.x, view.y) - area / 2 + index * (size - 0.6 * extent) for index in np.ndindex(*counts)]
-        return [Window.covering(*corner, *(corner + size), SEARCH_SIZE) for corner in corners]
+        for rotations in ROTATIONS:
+            self._pictures.clear()
+            for zoom in WIDE_ZOOMS if view.centred else ZOOMS:
+                self._report(f"Searching (size {zoom:.0%})")
+                places = sorted([*places, *self._places(view, zoom, rotations)], reverse=True, key=lambda p: p.clarity)
+                yield from best(100, CLEAR_PLACE)
+            yield from best(4, 0)
+        yield from best(6, 0)
 
-    def _try(self, rotation: float, units: float, window: Window) -> list[Candidate]:
-        """Match a window of each map coarsely with the image, assuming a rotation and a size."""
-        density = round(window.pixel_size / units, 9)  # rounded to recognize pictures that were used before
-        matrix, width, height = self._rotated_canvas(rotation, density)
-        image_features = self._coarse_features((rotation, density), partial(self.image.sample, matrix, width, height))
-        candidates = []
-        for reference in range(len(self.renders)):
-            map_features = self._coarse_features((window, reference), partial(self._draw_map, window, reference))
-            points = self._collect(self.network.match(image_features, map_features, precise=False), matrix, window)
-            transform, support = find_similarity(
-                points.pixels,
-                points.coordinates,
-                1.5 * CELL * window.pixel_size,
-                block_weights(points.pixels, self.size),
-                (0.4 * units, 2.5 * units),
-            )
-            if transform and support >= self.WEAK:
-                candidates.append(Candidate(support, transform, reference))
-        return candidates
+    def _is_new(self, place: Place, tried: list[np.ndarray]) -> bool:
+        """Whether nearly the same place hasn't been tried yet; adds it."""
+        corners = place.transform(self.size * [[0, 0], [1, 0], [1, 1], [0, 1]])
+        apart = 0.1 * np.linalg.norm(corners[2] - corners[0])
+        if any(np.linalg.norm(corners - others, axis=1).max() < apart for others in tried):
+            return False
+        tried.append(corners)
+        return True
 
-    def _coarse_features(self, key: tuple, draw: Callable[[], np.ndarray]) -> Features:
-        """Without the fine ones, which are most of the data and don't matter for the search."""
-        if key not in self._features:
-            self._features[key] = self.network.features(draw())._replace(quarter=None, half=None)
-        return self._features[key]
+    def _places(self, view: View, zoom: float, rotations: Sequence[float]) -> list[Place]:
+        """Where the image fits best with each of these rotations, if it is about this much larger than expected."""
+        density = np.sqrt(self.size.prod()) / SEARCH_SIZE  # image pixels per pixel of its picture
+        pixel_size = zoom * density * min(view.width / self.size[0], view.height / self.size[1])
+        largest = zoom * max(SIZES)
+        area = max(view.width, view.height) * MARGIN * (largest if view.centred else max(largest, 1))
+        centre = np.array([view.x, view.y])
+        window = Window.covering(*(centre - area / 2), *(centre + area / 2), pixel_size)
+        pictures = [
+            self._turned_picture(view.rotation + rotation, density / size) for rotation in rotations for size in SIZES
+        ]
+        return self._locate(window, pictures)
 
-    def _rotated_canvas(self, rotation: float, density: float) -> tuple[np.ndarray, int, int]:
-        """The placement and size of a canvas that shows the whole image, rotated clockwise.
+    def _locate(self, window: Window, pictures: Sequence[tuple[np.ndarray, np.ndarray, np.ndarray]]) -> list[Place]:
+        """Where each of these pictures of the image fits best in a part of the map."""
+        # Pictures are hard to find if their cells lie between those of the map. So look at it twice, half a cell apart.
+        half = CELL // 2
+        larger = window._replace(width=window.width + half, height=window.height + half)
+        drawn = [to_gray(render(larger)) for render in self.renders]
+        layouts = [
+            [self._see_map(pixels[part, part]) for pixels in drawn] for part in (slice(-half), slice(half, None))
+        ]
+        maps = Maps(layouts, max(max(inside.shape) for _, inside, _ in pictures))
 
-        `density` is the number of image pixels per canvas pixel.
-        """
-        extent = _rotated_extent(self.size / density, rotation)
-        canvas = np.maximum(np.round(extent / STRIDE + 0.25), 1).astype(int) * STRIDE
-        cos, sin = np.cos(np.radians(rotation)), np.sin(np.radians(rotation))
-        linear = density * np.array([[cos, sin], [-sin, cos]])
-        return np.column_stack([linear, self.size / 2 - linear @ (canvas / 2)]), int(canvas[0]), int(canvas[1])
+        def locate(picture: tuple[np.ndarray, np.ndarray, np.ndarray]) -> list[Place]:
+            cells, inside, positions = picture
+            corners = np.array([(0.5, 0.5), np.array(inside.shape[::-1]) - 0.5])  # the first and the last cell
+            return [
+                Place(
+                    clarity,
+                    TRANSFORMS["similarity"](
+                        positions[[0, -1], [0, -1]], window.to_map((corners + shift) * CELL + layout * half)
+                    ),
+                )
+                for layout, (clarity, shift) in enumerate(maps.find(cells.astype(np.float32), inside))
+            ]
+
+        with ThreadPoolExecutor(os.cpu_count()) as pool:
+            return [place for places in pool.map(locate, pictures) for place in places]
+
+    def _turned_picture(self, rotation: float, density: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """What the network sees in the turned image, and where its cells are in the image."""
+        key = rotation, density
+        if key not in self._pictures:
+            cos, sin = np.cos(np.radians(rotation)), np.sin(np.radians(rotation))
+            turn = density * np.array([[cos, -sin], [sin, cos]])
+            extent = np.abs(np.linalg.inv(turn).round(9)).T @ self.size
+            width, height = (int(n) for n in np.ceil(extent / CELL) * CELL)
+            pixels = (_grid(width, height) - np.array([width, height]) / 2) @ turn + self.size / 2
+            cells, inside, positions = self._see_image(pixels)
+            self._pictures[key] = cells.astype(np.float16), inside, positions
+        return self._pictures[key]
 
     # --- refine ---
 
-    def _refine_best(self, candidates: list[Candidate], best: Optional[Alignment] = None) -> Optional[Alignment]:
-        """The best of `best` and the most promising candidates, which are tried until one is certain."""
-        for candidate in sorted(candidates, reverse=True, key=lambda c: c.support)[:3]:
-            if best and best.support >= self.CERTAIN:
-                break
-            result = self._refine(candidate)
-            if result and (best is None or result.support > best.support):
-                best = self._compare_maps(result)
-        return best
-
-    def _compare_maps(self, best: Alignment) -> Alignment:
-        """The search may notice a place on one map only, although another one shows more of it."""
-        place = self._linear(best.points)
-        for reference in range(len(self.renders)):
-            if reference != best.reference and best.support < self.GOOD:
-                result = self._refine(Candidate(0, place, reference))
-                if result and result.support > best.support:
-                    best = result
-        return best
-
-    def _refine(self, candidate: Candidate) -> Optional[Alignment]:
-        """Match the whole image again under a rough transformation; None if it doesn't hold up."""
-        points = self._consistent(self._rematch(candidate, OTHER_SIZE), candidate.transform, "affine", 0.05)
-        best, sizes, failures = Alignment(0, points, candidate.reference), cycle((SIZE, OTHER_SIZE)), 0
-        while best.points and best.support < 50 and failures < 2:  # faint matches get better as the alignment does
-            transform = self._linear(best.points)
-            matches = self._rematch(candidate._replace(transform=transform), next(sizes))
-            points = self._consistent(matches, transform, None, 0.02)
-            support = self._support(points) if points else 0.0
-            if support > max(1.1 * best.support, self.AGREEMENT * self._support(matches)):
-                best, failures = best._replace(support=support, points=points), 0
-            else:
-                failures += 1
-        return best if best.support else None
-
-    def _rematch(self, candidate: Candidate, size: int) -> Points:
+    def _refine(self, transform: Transform) -> Optional[tuple[Points, int]]:
+        """Matching points from all over the image, and the index of the map. Nothing if it doesn't belong there."""
         self._report("Refining")
-        return self._match_region(candidate.transform, np.zeros(2), self.size, candidate.reference, size)
-
-    def _add_detail(self, points: Points, reference: int) -> Points:
-        """Replace the matches of a large image by more precise ones."""
-        if self.size.max() < 1.5 * SIZE:
-            return points
-        kind = best_kind(points.pixels, points.coordinates, self.size)
-        transform = TRANSFORMS[kind](points.pixels, points.coordinates)
-        found = []
-        for i, corner in enumerate([(0, 0), (1, 0), (0, 1), (1, 1)]):
-            self._report(f"Matching details ({i + 1}/4)")
-            top_left = np.array(corner) * 0.45 * self.size
-            found.append(self._match_region(transform, top_left, top_left + 0.55 * self.size, reference))
-        finer = self._consistent(Points(*map(np.concatenate, zip(*found))), transform, None, 0.015)
-        return finer if finer and self._support(finer) > 0.8 * self._support(points) else points
-
-    def _match_region(
-        self, transform: Transform, top_left: np.ndarray, bottom_right: np.ndarray, reference: int, size: int = SIZE
-    ) -> Points:
-        """Match a rectangle of the image with the part of the map it covers under `transform`."""
-        (left, top), (right, bottom) = top_left, bottom_right
-        corners = transform(np.array([[left, top], [right, top], [right, bottom], [left, bottom]]))
-        window = Window.covering(*corners.min(axis=0), *corners.max(axis=0), size)
-        to_map = np.array([[window.pixel_size, 0, window.left], [0, -window.pixel_size, window.top], [0, 0, 1]])
-        matrix = (_inverse_near(transform, (top_left + bottom_right) / 2, (right - left) / 4) @ to_map)[:2]
-        canvas = self.image.sample(matrix, window.width, window.height)
-        matches = self.network.match(
-            self.network.features(canvas), self.network.features(self._draw_map(window, reference))
-        )
-        return self._collect(matches, matrix, window)
-
-    def _consistent(self, points: Points, start: Transform, kind: Optional[str], tolerance: float) -> Optional[Points]:
-        """The points that agree on one transformation, provided they are spread over enough of the image.
-
-        `kind` None stands for the most suitable one; `tolerance` is a fraction of the image size.
-        """
-        if len(points.score) < 10:
-            return None
-        width, height = self.size
-        left, right, top, bottom = start(
-            np.array([[0, height / 2], [width, height / 2], [width / 2, 0], [width / 2, height]])
-        )
-        limit = tolerance * max(np.linalg.norm(right - left), np.linalg.norm(bottom - top))
-        if kind is None:
-            near = points.where(start.residuals(points.pixels, points.coordinates) < 2 * limit)
-            tilted = points.where(fit_robust("projective", points.pixels, points.coordinates, limit, start)[1])
-            # In wrong places, up to a quarter of the matches agree on some perspective by chance.
-            if len(tilted.score) > 0.3 * len(points.score) and is_tilted(tilted.pixels, tilted.coordinates, self.size):
-                near = tilted  # `start` only fits the middle of such photos
-            if len(near.score) < 10:
+        first, second, final = AGREEMENT
+        for least in first, second:  # the image has to lie there quite exactly before the place can be judged
+            scene = self._see(transform, CHECK_SIZE)
+            points = self._shift_parts(scene, sum(scene.maps) / np.sqrt(len(scene.maps)))  # all maps at once
+            agreeing = self._agreeing(points, transform, scene.window)
+            if _agreement(agreeing, points) < least:
                 return None
-            kind = best_kind(near.pixels, near.coordinates, self.size)
-        _, mask = fit_robust(kind, points.pixels, points.coordinates, limit, start)
-        points = points.where(mask)
-        return points if self._support(points) >= self.ACCEPT else None
+            transform = self._linear(agreeing)
+        found = [self._agreeing(self._shift_parts(scene, below), transform, scene.window) for below in scene.maps]
+        reference = max(range(len(found)), key=lambda index: found[index].score.sum())
+        self._report("Matching details")
+        size = min(FINAL_SIZE, max(ENLARGED * np.sqrt(self.size.prod()), CHECK_SIZE))
+        scene = self._see(transform, size, [reference])
+        points = self._shift_parts(scene, scene.maps[0])
+        agreeing = self._agreeing(points, transform, scene.window)
+        return (agreeing, reference) if _agreement(agreeing, points) >= final else None
+
+    def _see(self, transform: Transform, size: float, references: Optional[Sequence[int]] = None) -> Scene:
+        """Lay the image over the maps as `transform` says, and look at it."""
+        corners = self.size * [[0, 0], [1, 0], [1, 1], [0, 1]]
+        there = transform(corners)
+        extent = np.ptp(there, axis=0)
+        pixel_size = np.sqrt(max(_area(there) / size**2, extent.prod() / LARGEST))
+        window = Window.covering(*there.min(axis=0), *there.max(axis=0), pixel_size)
+        to_image = TRANSFORMS["projective"](there, corners)
+        pixels = to_image(window.to_map(_grid(window.width, window.height))).reshape(window.height, window.width, 2)
+        renders = self.renders if references is None else [self.renders[index] for index in references]
+        return Scene(*self._see_image(pixels), window, [self._see_map(to_gray(render(window))) for render in renders])
+
+    def _shift_parts(self, scene: Scene, below: np.ndarray) -> Points:
+        """Where parts of the image fit best on the map, near the place where they are."""
+        centres, shifted, clarity = shift_parts(scene.picture, scene.inside, below, REACH)
+        column, row = centres.astype(int).T
+        return Points(scene.positions[row, column], scene.window.to_map(shifted * CELL), clarity)
+
+    def _agreeing(self, points: Points, start: Transform, window: Window) -> Points:
+        """The points that agree on one transformation."""
+        points = points.where(points.score >= CLEAR_PART)
+        if len(points.score) < 10:
+            return points.where(slice(0))
+        cell = CELL * window.pixel_size
+        transform, mask = fit_robust("affine", points.pixels, points.coordinates, REACH * cell, start)
+        rough = points.where(mask)
+        kind = "projective" if mask.any() and is_tilted(rough.pixels, rough.coordinates, self.size) else "affine"
+        _, mask = fit_robust(kind, points.pixels, points.coordinates, TOLERANCE * cell, transform)
+        return points.where(mask)
 
     # --- helpers ---
 
@@ -335,32 +301,37 @@ class Aligner:
     def _linear(self, points: Points) -> Transform:
         """How to warp the whole image for matching it again."""
         kind = "similarity" if are_few(points.pixels, self.size) else "affine"
+        kind = "projective" if is_tilted(points.pixels, points.coordinates, self.size) else kind
         return TRANSFORMS[kind](points.pixels, points.coordinates)
 
-    def _support(self, points: Points) -> float:
-        """The number of image blocks, out of 100, in which there are points."""
-        return float(block_weights(points.pixels, self.size).sum())
+    def _see_map(self, pixels: np.ndarray) -> np.ndarray:
+        """What the network sees on a map."""
+        cells = self.network.describe(pixels)
+        return distinctive(cells, np.ones(cells.shape[1:], bool))
 
-    def _draw_map(self, window: Window, reference: int) -> np.ndarray:
-        return to_gray(self.renders[reference](window))
+    def _see_image(self, pixels: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """What the network sees in a picture of the image, which cells show the image, and where they are in it.
 
-    def _collect(self, matches, matrix: np.ndarray, window: Window) -> Points:
-        """Matches between a canvas and a window as points, without those beyond the edge of the image."""
-        pixels = matches.first @ matrix[:, :2].T + matrix[:, 2]
-        inside = ((pixels >= 0) & (pixels <= self.size)).all(axis=1)
-        return Points(pixels, window.to_map(matches.second), matches.score).where(inside)
-
-
-def _rotated_extent(size: np.ndarray, rotation: float) -> np.ndarray:
-    """Width and height of the box around a rotated rectangle."""
-    cos, sin = np.abs(np.round([np.cos(np.radians(rotation)), np.sin(np.radians(rotation))], 9))
-    return np.array([[cos, sin], [sin, cos]]) @ size
+        `pixels` [height, width, 2] are the positions of its pixels in the image.
+        """
+        half = CELL // 2  # the centre of a cell is between two pixels
+        positions = (pixels[half - 1 :: CELL, half - 1 :: CELL] + pixels[half::CELL, half::CELL]) / 2
+        margin = EDGE * np.linalg.norm(positions[0, 1] - positions[0, 0])
+        inside = ((positions >= margin) & (positions <= self.size - margin)).all(axis=-1)
+        return distinctive(self.network.describe(self.image.sample(pixels)), inside), inside, positions
 
 
-def _inverse_near(transform: Transform, centre: np.ndarray, step: float) -> np.ndarray:
-    """[3, 3] matrix from map to image coordinates that is exact at `centre`."""
-    offsets = np.array([[step, 0], [-step, 0], [0, step], [0, -step], [0, 0]])
-    east, west, south, north, middle = transform(centre + offsets)
-    linear = np.column_stack([east - west, south - north]) / (2 * step)
-    inverse = np.linalg.inv(linear)
-    return np.vstack([np.column_stack([inverse, centre - inverse @ middle]), [0, 0, 1]])
+def _agreement(agreeing: Points, points: Points) -> float:
+    """How clear the agreeing points are, averaged over all points."""
+    return agreeing.score.sum() / max(len(points.score), 1)
+
+
+def _grid(width: int, height: int) -> np.ndarray:
+    """The centres of pixels or cells [height, width, 2] as x and y from the outer corner of the top left one."""
+    return np.stack(np.meshgrid(np.arange(width), np.arange(height)), axis=-1) + 0.5
+
+
+def _area(corners: np.ndarray) -> float:
+    """The area of a quadrangle."""
+    diagonals = corners[2] - corners[0], corners[3] - corners[1]
+    return abs(np.linalg.det(diagonals)) / 2

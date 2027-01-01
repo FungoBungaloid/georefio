@@ -1,7 +1,7 @@
 [general]
 name=Magic Georeferencer
 description=Georeferences scanned maps and aerial photos automatically, by matching them with online maps
-about=Load a scanned map, a plan or an aerial photo, move the map to roughly the same place, and press a button: a neural network finds corresponding points in both, and the plugin writes a georeferenced copy of the image. It copes with old maps, other map styles, rotated scans and photos matched with maps.
+about=Load a scanned map, a plan or an aerial photo, move the map to roughly the same place, and press a button: with the help of a neural network, the plugin finds its exact place, and writes a georeferenced copy. It copes with old maps, other map styles, rotated scans and photos matched with maps.
 
     Many images can be georeferenced in one go, with positions from a table, a GPS track, the images themselves or, if you want, a vision model. There are also algorithms for the Processing toolbox.
 

@@ -70,11 +70,11 @@ def test_from_an_image_to_its_result(positioned, plan, wait):
 
 def test_other_options_change_the_result_without_matching_again(positioned, monkeypatch, wait):
     press(positioned, "Georeference")
-    wait(lambda: "Similarity" in text_of(positioned))
+    wait(lambda: "Transformation: Affine" in text_of(positioned))
     monkeypatch.setattr("magic_georeferencer.ui.panel.match_image", None)
     positioned._options.setCollapsed(False)
-    choose(positioned, TRANSFORMS["affine"].label)
-    wait(lambda: "Transformation: Affine" in text_of(positioned))
+    choose(positioned, TRANSFORMS["similarity"].label)
+    wait(lambda: "Transformation: Similarity" in text_of(positioned))
     positioned._options._crs.setCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
     wait(lambda: [layer.crs().authid() for layer in layers("Köniz 1890_georef")] == ["EPSG:4326"])
 
@@ -129,7 +129,7 @@ def test_looking_at_the_matches(positioned, plan, wait):
     wait(lambda: "Done." in text_of(positioned))
     press(positioned, "Show matches")
     (matches,) = layers("Matches of Köniz 1890.jpg")
-    assert matches.featureCount() == 400
+    assert 80 <= matches.featureCount() <= 100  # one for each tenth of the width and height
     press(positioned, "Show matches")
     assert not layers("Matches of Köniz 1890.jpg")
 
