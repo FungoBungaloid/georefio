@@ -22,8 +22,8 @@ micromamba create -n qgis -c conda-forge qgis pytest
 micromamba run -n qgis python -m pytest
 ```
 
-This takes less than a minute and opens no windows. With `--model`, the tests also match pictures of an invented town
-with the real network. They download it first, and take some minutes.
+This takes about a minute and a half, and opens no windows. With `--model`, the tests also match pictures of an invented
+town with the real network. They download it first, and take some minutes.
 
 [Ruff](https://docs.astral.sh/ruff/) checks and formats the code:
 

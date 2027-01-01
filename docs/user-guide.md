@@ -57,9 +57,9 @@ zoom quickly even in large scans.
 The panel tells you what the result is based on, for example: *100% of the image matches OpenStreetMap. Average
 deviation: 23 m (3.2 pixels).*
 
-- **How much of the image matches** is the best sign of a good result. Above 65%, the plugin says *Done*.
-  Otherwise, it asks you to check: the result can still be right, but parts without matches may be off. Wide margins
-  count as such parts, too, and so does the table in a photo of a paper map.
+- **How much of the image matches** is the best sign of a good result. Above 65%, the plugin says *Done*. Otherwise, it
+  asks you to check: the result can still be right, but parts without matches may be off. Wide margins count as such
+  parts, too, and so does the table in a photo of a paper map.
 - **The average deviation** is how far image and map typically are apart now. For old maps, this also shows how accurate
   the old survey was.
 
@@ -139,7 +139,7 @@ opens them in the panel, and what you do there counts as the result.
 
 ### Large jobs
 
-Matching one image takes between 40 and 600 tiles of online maps. The servers of OpenStreetMap are paid for by
+Matching one image takes between 100 and 400 tiles of online maps. The servers of OpenStreetMap are paid for by
 donations, and [their rules](https://operations.osmfoundation.org/policies/tiles/) don't allow heavy use. If there are
 more than 100 images, the window reminds you of that. Then please match with a layer of your own: a map service that you
 may use for this purpose, or a map that is stored on your computer.
@@ -216,6 +216,7 @@ qgis_process help magic_georeferencer:georeference
 - Forests, mountains and fields without landmarks give the network little to go by, as do places that have changed
   completely. Then control points set by hand are the better way.
 - If a map fills only a small part of the scan, crop the scan first.
+- Photos from the air can be taken at up to about 45 degrees from straight down. If it was more, crop the upper half.
 
 **The result is off in some places.** Look at the matches: where there are none, it is only a guess. If there are
 matches everywhere, *Thin plate spline* may follow them better.

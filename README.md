@@ -32,28 +32,27 @@ The [user guide](docs/user-guide.md) explains everything else.
 
 ## How well does it work?
 
-We took 67 images from Switzerland and the USA: 43 pieces of maps from 1870 to 1990 and of aerial photos from 1946 to
-today, and 24 complete map sheets from 1889 to 1957, with margins and legends. Then we placed them more and more
-wrongly, and let the plugin match them with today's OpenStreetMap or imagery. This is how many ended up in the right
-place, with an error below 3% of the width:
+When the plugin was finished, we tried it with 24 images from Switzerland and the USA that it had never seen, drawn by
+lot: 12 pieces of maps from 1870 to 1990 and of aerial photos from 1946 to today, and 12 complete map sheets from 1895
+to 1957, with margins and legends. We placed them more and more wrongly, and let the plugin match them with today's
+OpenStreetMap or imagery. This is how many ended up in the right place, with an error below 3% of the width:
 
 | Placed … | Pieces | Complete sheets |
 | -- | -- | -- |
-| exactly | 42 of 43 | 24 of 24 |
-| off by 18% of the width, and 30% too large | 41 of 43 | 23 of 24 |
-| off by 16%, and 40% too small | 42 of 43 | 23 of 24 |
-| off by 37%, and 90% too large | 42 of 43 | 21 of 24 |
-| turned by 25°, and off by 13% | 42 of 43 | 19 of 24 |
-| turned by 90°, and off by 13% | 43 of 43 | 21 of 24 |
-| upside down, and off by 11% | 41 of 43 | 21 of 24 |
-| off by 13%, and photographed at an angle | 38 of 43 | not tested |
+| exactly | 12 of 12 | 12 of 12 |
+| off by 18% of the width, and 30% too large | 12 of 12 | 12 of 12 |
+| off by 16%, and 40% too small | 12 of 12 | 12 of 12 |
+| off by 37%, and 90% too large | 11 of 12 | 12 of 12 |
+| turned by 25°, and off by 13% | 11 of 12 | 12 of 12 |
+| turned by 90°, and off by 13% | 12 of 12 | 12 of 12 |
+| upside down, and off by 11% | 12 of 12 | 12 of 12 |
+| off by 13%, and photographed at an angle | 11 of 12 | not tested |
 
-The typical error was 0.2% of the width, and 1% for Swiss maps from before 1930, which aren't more accurate themselves.
+The typical error was 0.1% of the width, and 1% for Swiss maps from before 1930, which aren't more accurate themselves.
 
-In the other cases, the plugin found nothing or asked to check the result. It also did so with all 67 images when we
-placed them in another town. Most failures were due to two old maps that mainly show mountains, and to three sheets with
-a regular grid of roads, which looks the same everywhere. We improved the plugin with 36 of the images, and it gets 98%
-of those right. With the others, it's 90%.
+The three failures were all with the same image, a map from 1870 that shows little more than a mountainside. The plugin
+said that it found nothing. It also did so with all 24 images when we placed them in another town. In ten cases, it
+asked to check a result that was right.
 
 It doesn't work if there is nothing to recognize: in places that have changed completely, in forests and mountains
 without roads, for maps of whole countries, for sketches that aren't to scale, and for photos that show the horizon.
