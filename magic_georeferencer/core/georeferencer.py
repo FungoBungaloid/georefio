@@ -131,7 +131,7 @@ class Solution:
     deviation: float  # typical distance between image and map after the transformation, in image pixels
     pixel_size: float  # metres on the ground
 
-    # In tests with 24 maps and photos, no result above this was wrong.
+    # In tests with 67 maps and photos, no wrong result got beyond 0.49.
     RELIABLE_COVERAGE = 0.6
 
     @property

@@ -116,8 +116,8 @@ class Aligner:
     """
 
     # Support is the number of image blocks, out of 100, with matches that agree. With real maps and photos,
-    # the right place had as little as 4.5 when searching, and wrong ones had up to 11. Refining tells them
-    # apart: few wrong places got beyond 20, and none beyond 37.
+    # the right place had as little as 4 when searching, and wrong ones had up to 11. Refining tells them
+    # apart: few wrong places got beyond 20, and none beyond 39.
     WEAK = 4.0  # search results with less support are ignored
     STRONG = 9.0  # and those with this much are refined before trying anything else
     ACCEPT = 7.0  # support needed after refining ...

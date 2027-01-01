@@ -6,8 +6,8 @@ The plugin has been rewritten. It finds images far more reliably, is easier to i
 well.
 
 **Please check results of version 1.** The library it used for matching mixes up which points belong together, unless
-the image is almost in the right place already. Of 24 test images that we placed roughly right, version 1 georeferenced
-4 correctly and 10 wrongly. Version 2 does all 24 correctly.
+the image is almost in the right place already. Of 43 test images that we placed roughly right, version 1 georeferenced
+8 correctly and 15 wrongly. Version 2 does 41 correctly, finds nothing for one, and asks to check the other.
 
 ### Matching
 

@@ -115,7 +115,7 @@ sheets, with margins and legends. For these, the online maps are drawn as in the
 whether it is better to draw them in another way.
 
 Improve the matching with the images called `tuning`. In the end, those called `control` show whether it has also become
-better for images that you haven't looked at.
+better for images that you haven't looked at. The README shows the results of version 2.0.0.
 
 ## Releasing a version
 

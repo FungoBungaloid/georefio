@@ -211,7 +211,8 @@ qgis_process help magic_georeferencer:georeference
 **“The image and the map don't match.”**
 
 - Do they really show the same place? Look for a river, a railway line or a crossing that is in both.
-- Bring the image closer to its true size and direction.
+- Bring the image closer to its true place, size and direction. This matters most for maps with a regular grid of roads,
+  which looks the same everywhere.
 - Try another reference map: imagery for photos, OpenStreetMap for maps, and for very old maps one from their time.
 - Forests, mountains and fields without landmarks give the network little to go by, as do places that have changed
   completely. Then control points set by hand are the better way.
