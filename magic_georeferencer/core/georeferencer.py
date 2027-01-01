@@ -133,7 +133,7 @@ class Solution:
     deviation: float  # typical distance between image and map after the transformation, in image pixels
     pixel_size: float  # metres on the ground, at the centre of the image
 
-    RELIABLE_COVERAGE = 0.5
+    RELIABLE_COVERAGE = 0.65  # in tests, no wrong result got beyond 61%
 
     @property
     def reliable(self) -> bool:

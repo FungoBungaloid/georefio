@@ -40,6 +40,7 @@ def test_what_is_outside_the_image_does_not_count():
     changed = np.where(inside, features, 1000)
     assert (distinctive(changed, inside) == distinctive(features, inside)).all()
     assert (distinctive(features, inside)[:, ~inside] == 0).all()
+    assert (distinctive(features, np.zeros_like(inside)) == 0).all()
 
 
 @pytest.mark.parametrize(("right", "down"), [(0, 0), (20, 13), (-6, 4), (27, -5), (30, 20)])

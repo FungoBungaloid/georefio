@@ -103,11 +103,19 @@ def test_image_in_one_corner_of_a_long_area():
     assert error < 2
 
 
-def test_strip_beside_its_expected_place():
-    strip = np.array([1200, 200])
+def test_strip_beside_its_expected_place(monkeypatch):
+    strip, seen = np.array([1200, 200]), []
+    describe = Waves.describe
+    monkeypatch.setattr(Waves, "describe", lambda self, picture: seen.append(picture.size) or describe(self, picture))
     truth = placed(centre=(0, 650), size=strip)
     error, _ = align(truth, View(0, 0, 2400, 400), size=strip, corners=strip * CORNERS / SIZE)
     assert error < 2
+    assert max(seen) < 1.02 * aligner.LARGEST
+
+
+def test_strip_that_is_too_narrow():
+    with pytest.raises(GeoreferencingError, match="too narrow"):
+        align(placed(), size=np.array([3100, 100]))
 
 
 def test_starts_from_the_expected_rotation():
@@ -160,6 +168,31 @@ def test_photo_of_a_map_on_a_table():
         return coordinates
 
     assert align(photographed, corners=0.7 * CORNERS + 0.15 * SIZE)[0] < 2
+
+
+@pytest.mark.parametrize("looks", [1, aligner.LOOKS])
+def test_photo_taken_at_a_steep_angle(looks, monkeypatch):
+    """What is at its upper edge is four times as far away as what is at its lower edge."""
+    monkeypatch.setattr(aligner, "LOOKS", looks)  # with real photos, looking again doesn't always help
+
+    def photographed(pixels):
+        y = pixels[:, 1] / SIZE[1] - 0.5
+        return placed()(pixels) / (1 + 1.2 * y)[:, None]
+
+    assert align(photographed)[0] < 5  # at the upper edge, a pixel shows 2.5 times as much as in the middle
+
+
+def test_what_is_beyond_the_end_of_a_map_does_not_count():
+    """A sheet that lies askew, and a map that only consists of lines."""
+    sheet, lines = np.zeros((2, 400, 400, 4), np.uint8)
+    y, x = np.indices((400, 400))
+    sheet[np.abs(x - 200) + np.abs(y - 200) < 150, 3] = 255
+    y, x = np.indices((50, 50)) * CELL + CELL / 2
+    distance = (150 - np.abs(x - 200) - np.abs(y - 200)) / np.sqrt(2)  # from the edge of the sheet
+    assert aligner._on_map(sheet)[distance > 5.5 * CELL].all()
+    assert not aligner._on_map(sheet)[distance < 2 * CELL].any()
+    lines[::399, :, 3] = lines[:, ::399, 3] = 255
+    assert aligner._on_map(lines).all()
 
 
 def test_map_with_a_lake():

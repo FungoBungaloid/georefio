@@ -18,12 +18,14 @@ def distinctive(features: np.ndarray, inside: np.ndarray) -> np.ndarray:
     Without this, most of the similarity would be due to what all cells have in common, and channels that say
     nearly the same would count several times.
     """
+    result = np.zeros_like(features)
+    if not inside.any():
+        return result
     cells = features[:, inside] - features[:, inside].mean(axis=1, keepdims=True)
     covariance = cells @ cells.T / cells.shape[1]
     noise = 0.003 * np.trace(covariance) / len(covariance) + 1e-9
     variances, directions = np.linalg.eigh(covariance + noise * np.eye(len(covariance), dtype=covariance.dtype))
     cells = directions @ (directions.T @ cells / np.sqrt(variances)[:, None])
-    result = np.zeros_like(features)
     result[:, inside] = cells / (np.linalg.norm(cells, axis=0) + 1e-9)
     return result
 
@@ -82,8 +84,8 @@ def shift_parts(
     steps = 2 * reach + 1
     below = np.pad(below, ((0, 0), (reach, reach), (reach, reach)))
     shifted = [below[:, y : y + height, x : x + width] for y in range(steps) for x in range(steps)]
-    similarity = _sum_around(np.stack([np.einsum("cij,cij->ij", picture, cells) for cells in shifted]), radius)
-    count = _sum_around(inside[None].astype(float), radius)[0]
+    similarity = sum_around(np.stack([np.einsum("cij,cij->ij", picture, cells) for cells in shifted]), radius)
+    count = sum_around(inside[None].astype(float), radius)[0]
     large_enough = inside & (count > 0.4 * (2 * radius + 1) ** 2)
     row, column = np.nonzero(large_enough[spacing // 2 :: spacing, spacing // 2 :: spacing])
     row, column = row * spacing + spacing // 2, column * spacing + spacing // 2
@@ -106,7 +108,7 @@ def shift_parts(
     return centres, centres + np.column_stack([dx, dy]), (best - similarity.mean(axis=0)) * within
 
 
-def _sum_around(values: np.ndarray, radius: int) -> np.ndarray:
+def sum_around(values: np.ndarray, radius: int) -> np.ndarray:
     """The sum of the square around each cell of [n, rows, columns]."""
     for axis in 1, 2:
         padding = [(0, 0)] * 3

@@ -16,7 +16,7 @@ from typing import Callable, NamedTuple, Optional, Union
 
 import numpy as np
 
-from .correlation import Maps, distinctive, shift_parts
+from .correlation import Maps, distinctive, shift_parts, sum_around
 from .errors import GeoreferencingError
 from .imaging import Pyramid, to_gray
 from .network import CELL, Network
@@ -27,6 +27,7 @@ from .transforms import TRANSFORMS, Transform
 # in the end. Small images aren't enlarged that much then.
 SEARCH_SIZE, CHECK_SIZE, FINAL_SIZE, ENLARGED = 300, 448, 1500, 1.5
 LARGEST = 1600**2  # pixels that the network sees at once; it needs a gigabyte of memory for them
+NARROWEST = 30  # times as long as wide; narrower strips consist of edges only
 MARGIN = 1.2  # the map shows an area that is larger than the expected one by this factor when searching
 # Searching goes through all these, in the order of how likely they are. Rotations come in three groups: nearly as
 # expected, nearly upright or upside down, and all others.
@@ -40,11 +41,14 @@ ZOOMS, WIDE_ZOOMS = (  # of the map; the wide range is for images whose size is 
 )
 SIZES = tuple(2 ** (step / 12) for step in (-0.5, 0.5, -1.5, 1.5))  # of the image on each of them
 CLEAR_PLACE = 7  # places that stand out this much are checked before searching on
-AGREEMENT = 8, 15, 3  # needed at the first look at a place, at the second one, and with the large picture
+AGREEMENT = 8, 15, 3  # needed at each look at a place, at the last one, and with the large picture
+LOOKS = 8  # at most; two are usually enough
+NEARLY_ALL = 0.8  # of the parts
+TILT = 0.2  # by how much smaller things look at the top of a typical photo taken at an angle than in the middle
 REACH = 4  # cells by which parts of the image are shifted at most
 CLEAR_PART = 12  # those that stand out less don't count: in many places, they fit by chance
 TOLERANCE = 2  # cells by which they may differ from a common transformation
-EDGE = 2.5  # cells; closer to the edge of the image, the network also sees the background
+EDGE = 2.5  # cells; closer to the edge of an image or a map, the network also sees what is beyond it
 
 
 class Window(NamedTuple):
@@ -118,13 +122,22 @@ class Scene(NamedTuple):
     maps: list[np.ndarray]
 
 
+class Fit(NamedTuple):
+    """How well the image fits somewhere."""
+
+    agreement: float
+    share: float  # of the parts that agree
+    transform: Transform  # where they say that the image belongs
+    scene: Scene
+
+
 Render = Callable[[Window], np.ndarray]
 
 
 class Aligner:
     """Aligns one image with one of several maps.
 
-    `renders` are functions that draw a window of a map as uint8 [height, width(, channels)].
+    `renders` are functions that draw a window of a map as uint8 [height, width(, red green blue opacity)].
     `progress(fraction, message)` is called often; raise an exception from it to stop.
     """
 
@@ -145,6 +158,8 @@ class Aligner:
 
     def align(self, view: View) -> tuple[Points, int]:
         """Matching points from all over the image, and the index of the map they were found on."""
+        if self.size.max() > NARROWEST * self.size.min():
+            raise GeoreferencingError("The image is too narrow.")
         for place in self._search(view):
             result = self._refine(place.transform)
             if result:
@@ -192,6 +207,7 @@ class Aligner:
         pixel_size = zoom * density * min(view.width / self.size[0], view.height / self.size[1])
         largest = zoom * max(SIZES)
         area = max(view.width, view.height) * MARGIN * (largest if view.centred else max(largest, 1))
+        area = min(area, np.sqrt(LARGEST) * pixel_size)  # only matters for strips
         centre = np.array([view.x, view.y])
         window = Window.covering(*(centre - area / 2), *(centre + area / 2), pixel_size)
         pictures = [
@@ -204,7 +220,7 @@ class Aligner:
         # Pictures are hard to find if their cells lie between those of the map. So look at it twice, half a cell apart.
         half = CELL // 2
         larger = window._replace(width=window.width + half, height=window.height + half)
-        drawn = [to_gray(render(larger)) for render in self.renders]
+        drawn = [render(larger) for render in self.renders]
         layouts = [
             [self._see_map(pixels[part, part]) for pixels in drawn] for part in (slice(-half), slice(half, None))
         ]
@@ -243,15 +259,13 @@ class Aligner:
 
     def _refine(self, transform: Transform) -> Optional[tuple[Points, int]]:
         """Matching points from all over the image, and the index of the map. Nothing if it doesn't belong there."""
-        self._report("Refining")
-        first, second, final = AGREEMENT
-        for least in first, second:  # the image has to lie there quite exactly before the place can be judged
-            scene = self._see(transform, CHECK_SIZE)
-            points = self._shift_parts(scene, sum(scene.maps) / np.sqrt(len(scene.maps)))  # all maps at once
-            agreeing = self._agreeing(points, transform, scene.window)
-            if _agreement(agreeing, points) < least:
-                return None
-            transform = self._linear(agreeing)
+        each, last, final = AGREEMENT
+        fit = self._look(transform)
+        if fit.agreement >= each and fit.share < NEARLY_ALL:
+            fit = max(fit, self._look(self._tilted(fit.transform)), key=lambda fit: fit.agreement)
+        if fit.agreement < last:
+            return None
+        transform, scene = fit.transform, fit.scene
         found = [self._agreeing(self._shift_parts(scene, below), transform, scene.window) for below in scene.maps]
         reference = max(range(len(found)), key=lambda index: found[index].score.sum())
         self._report("Matching details")
@@ -260,6 +274,33 @@ class Aligner:
         points = self._shift_parts(scene, scene.maps[0])
         agreeing = self._agreeing(points, transform, scene.window)
         return (agreeing, reference) if _agreement(agreeing, points) >= final else None
+
+    def _look(self, transform: Transform) -> Fit:
+        """Look at a place as long as that helps: the better the image lies there, the more parts of it agree."""
+        agreements = [0.0, 0.0]
+        for look in range(LOOKS):
+            self._report("Refining")
+            scene = self._see(transform, CHECK_SIZE)
+            points = self._shift_parts(scene, sum(scene.maps) / np.sqrt(len(scene.maps)))  # all maps at once
+            agreeing = self._agreeing(points, transform, scene.window)
+            agreements.append(_agreement(agreeing, points))
+            share = len(agreeing.score) / max(len(points.score), 1)
+            if agreements[-1] < AGREEMENT[0]:
+                break
+            transform = self._linear(agreeing)
+            if (look > 0 and share > NEARLY_ALL) or agreements[-1] < 1.05 * agreements[-3]:
+                break
+        return Fit(agreements[-1], share, transform, scene)
+
+    def _tilted(self, transform: Transform) -> Transform:
+        """As if the image were a photo taken at an angle: what it shows at the top is farther away.
+
+        Otherwise, only the middle of such photos fits, and says too little about the rest.
+        """
+        corners = self.size * [[0, 0], [1, 0], [1, 1], [0, 1]]
+        middle = self.size / 2
+        distance = np.array([[1 - TILT], [1 - TILT], [1 + TILT], [1 + TILT]])
+        return TRANSFORMS["projective"](corners, transform(middle + (corners - middle) / distance))
 
     def _see(self, transform: Transform, size: float, references: Optional[Sequence[int]] = None) -> Scene:
         """Lay the image over the maps as `transform` says, and look at it."""
@@ -271,7 +312,7 @@ class Aligner:
         to_image = TRANSFORMS["projective"](there, corners)
         pixels = to_image(window.to_map(_grid(window.width, window.height))).reshape(window.height, window.width, 2)
         renders = self.renders if references is None else [self.renders[index] for index in references]
-        return Scene(*self._see_image(pixels), window, [self._see_map(to_gray(render(window))) for render in renders])
+        return Scene(*self._see_image(pixels), window, [self._see_map(render(window)) for render in renders])
 
     def _shift_parts(self, scene: Scene, below: np.ndarray) -> Points:
         """Where parts of the image fit best on the map, near the place where they are."""
@@ -285,9 +326,11 @@ class Aligner:
         if len(points.score) < 10:
             return points.where(slice(0))
         cell = CELL * window.pixel_size
-        transform, mask = fit_robust("affine", points.pixels, points.coordinates, REACH * cell, start)
+        kind = "projective" if start.kind == "projective" else "affine"
+        transform, mask = fit_robust(kind, points.pixels, points.coordinates, REACH * cell, start)
         rough = points.where(mask)
-        kind = "projective" if mask.any() and is_tilted(rough.pixels, rough.coordinates, self.size) else "affine"
+        if mask.any() and is_tilted(rough.pixels, rough.coordinates, self.size):
+            kind = "projective"
         _, mask = fit_robust(kind, points.pixels, points.coordinates, TOLERANCE * cell, transform)
         return points.where(mask)
 
@@ -305,9 +348,8 @@ class Aligner:
         return TRANSFORMS[kind](points.pixels, points.coordinates)
 
     def _see_map(self, pixels: np.ndarray) -> np.ndarray:
-        """What the network sees on a map."""
-        cells = self.network.describe(pixels)
-        return distinctive(cells, np.ones(cells.shape[1:], bool))
+        """What the network sees on a map. Where it ends, nothing counts: that looks like the edge of a sheet."""
+        return distinctive(self.network.describe(to_gray(pixels)), _on_map(pixels))
 
     def _see_image(self, pixels: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """What the network sees in a picture of the image, which cells show the image, and where they are in it.
@@ -324,6 +366,19 @@ class Aligner:
 def _agreement(agreeing: Points, points: Points) -> float:
     """How clear the agreeing points are, averaged over all points."""
     return agreeing.score.sum() / max(len(points.score), 1)
+
+
+def _on_map(pixels: np.ndarray) -> np.ndarray:
+    """Which cells of a drawn map are not beyond its end, or close to it."""
+    rows, columns = (side // CELL for side in pixels.shape[:2])
+    within = np.ones((rows, columns), bool)
+    if pixels.ndim == 3:
+        drawn = pixels[..., 3].reshape(rows, CELL, columns, CELL).any(axis=(1, 3))
+        for axis in 0, 1:  # a map can have gaps, but there has to be something on all four sides
+            before = np.logical_or.accumulate(drawn, axis)
+            after = np.flip(np.logical_or.accumulate(np.flip(drawn, axis), axis), axis)
+            within &= before & after
+    return sum_around(~within[None], int(np.ceil(EDGE)))[0] == 0
 
 
 def _grid(width: int, height: int) -> np.ndarray:

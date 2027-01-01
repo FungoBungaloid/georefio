@@ -120,7 +120,7 @@ class Basemap:
         return True
 
     def render(self, window: Window) -> np.ndarray:
-        """Draw part of the map as uint8 [height, width, 4]."""
+        """Draw part of the map on white ground. uint8 [height, width, 4]; where there is nothing, the opacity is 0."""
         self._move_layers(QThread.currentThread())
         try:
             return self._draw(window)
@@ -137,12 +137,13 @@ class Basemap:
         # QGIS takes the tiles that fit best, and enlarges them by up to a third. These lack small roads, so many images
         # aren't found with them. With three quarters of the resolution, it always takes the next finer ones.
         settings.setOutputDpi(DPI * self._oversampling * 0.75)
+        settings.setBackgroundColor(Qt.GlobalColor.transparent)
         image = QImage(settings.outputSize(), QImage.Format.Format_ARGB32_Premultiplied)
-        image.fill(Qt.GlobalColor.white)
+        image.fill(Qt.GlobalColor.transparent)
         painter = QPainter(image)
         QgsMapRendererCustomPainterJob(settings, painter).renderSynchronously()
         painter.end()
-        return image_to_array(
+        pixels = image_to_array(
             image.scaled(
                 window.width,
                 window.height,
@@ -150,6 +151,9 @@ class Basemap:
                 Qt.TransformationMode.SmoothTransformation,
             )
         )
+        opacity = pixels[..., 3:].astype(np.float32) / 255
+        pixels[..., :3] = pixels[..., :3] * opacity + 255 * (1 - opacity) + 0.5
+        return pixels
 
 
 def _is_tiled(layer: QgsMapLayer) -> bool:

@@ -69,6 +69,12 @@ def test_empty_map(layer):
     assert basemap.is_empty(View(2 * WORLD, 0, 0.8 * WORLD, 0.8 * WORLD))
 
 
+def test_beyond_the_end_of_a_map(layer):
+    pixels = Basemap("World", [layer]).render(Window(-WORLD, WORLD / 4, WORLD / 128, 128, 64))
+    assert (pixels[:, :60] == (255, 255, 255, 0)).all()
+    assert (pixels[:, 68:, 3] == 255).all()
+
+
 def test_layers_are_deleted_along_with_the_map(layer):
     """Qt puts this off if they belong to another thread, until that one ends. QGIS crashes if it is closed before."""
     deleted = []
